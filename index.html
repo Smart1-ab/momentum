@@ -1292,6 +1292,20 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   function normalize(d) {
     return Object.assign({ tasks: [], projects: [], goals: [], savings: [], habits: [], transactions: [], budgets: [], settings: { theme: "dark", currency: "USD" }, updated: 0, projectInfo: {} }, d);
   }
+  var rtChannel = null;
+  function listenLive() {
+    if (!cloudUser || !sb.channel) return;
+    if (rtChannel) sb.removeChannel(rtChannel);
+    rtChannel = sb.channel("state-" + cloudUser.id)
+      .on("postgres_changes", { event: "*", schema: "public", table: "app_state", filter: "user_id=eq." + cloudUser.id }, function (payload) {
+        if (!payload.new || !payload.new.data) return;
+        if (Number(payload.new.updated_at) <= (st.updated || 0)) return;
+        st = normalize(payload.new.data);
+        try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+        render();
+      })
+      .subscribe();
+  }
   function startSync() {
     if (!cloudUser) return;
     sb.from("app_state").select("data").eq("user_id", cloudUser.id).maybeSingle().then(function (r) {
@@ -1966,10 +1980,13 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     view = "overview";
     render();
     startSync();
+    listenLive();
     if (recovering) { view = "account"; render(); showToast("Set your new password below"); }
     else showToast("Welcome, " + name + "!");
   }
   function leaveApp() {
+    if (rtChannel) sb.removeChannel(rtChannel);
+    rtChannel = null;
     cloudUser = null;
     $("app").hidden = true;
     $("login").hidden = false;
@@ -2089,7 +2106,10 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   startSync();
   try { var th = localStorage.getItem("momentum-theme"); if (th) document.documentElement.setAttribute("data-theme", th); } catch (e) {}
   window.addEventListener("pagehide", cloudSave);
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") cloudSave(); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") cloudSave();
+    else if (cloudUser) startSync();
+  });
   setInterval(tickTimers, 1000);
 
   checkReminders();

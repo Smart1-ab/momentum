@@ -1,4 +1,4 @@
-const CACHE = "momentum-v10";
+const CACHE = "momentum-v11";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
