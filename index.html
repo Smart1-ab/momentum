@@ -214,7 +214,7 @@ dialog h2 { margin: 0; font: 700 22px Georgia, serif; }
 .toast button { background: none; border: none; color: var(--gold); font-weight: 600; cursor: pointer; }
 .toast button[hidden] { display: none; }
 /* Refinements: typography, navigation toggle, account page */
-body { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-feature-settings: "cv11", "ss01"; font-size: 14px; }
+body { font-family: Inter, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-feature-settings: "cv11", "ss01"; font-size: 14px; }
 .page-head h1, .card-h h2, .tile b, .brand, .brand span, .name, .login-card h2, dialog h2, .ring span, .mod-card b, .avatar { font-family: Inter, -apple-system, "Segoe UI", sans-serif; }
 .page-head h1 { font-weight: 700; letter-spacing: -.02em; font-size: 28px; }
 .card-h h2 { font-weight: 600; letter-spacing: -.01em; font-size: 15px; }
@@ -239,7 +239,7 @@ body { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto
 aside .brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
 aside .brand:hover { opacity: .85; }
 .greet { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
-.greet-t { font: 700 26px/1.2 Inter, sans-serif; letter-spacing: -.02em; margin: 0; }
+.greet-t { font: 700 26px/1.2 Inter, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; letter-spacing: -.02em; margin: 0; }
 .greet-s { margin: 0; color: var(--muted); }
 .app.nav-hidden #navToggle { display: none; }
 .avatar { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; background: var(--gold-l); color: var(--gold-d); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
@@ -497,6 +497,8 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
 .pw { position: relative; display: block; }
 .pw input { width: 100%; padding-right: 64px; }
 .pw-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--gold-d); font-weight: 600; cursor: pointer; padding: 6px 8px; }
+.timer { color: var(--gold-d); font-weight: 600; font-size: 12px; }
+.avatar { background-size: cover; background-position: center; }
 </style>
 </head>
 <body>
@@ -597,6 +599,7 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
       <label class="field">Estimate (minutes) <input type="number" id="dEst" min="0" max="1440" step="5"></label>
       <label class="field">Remind me <input type="datetime-local" id="dRemind"></label>
     </div>
+    <label class="field"><span><input type="checkbox" id="dStar"> Starred (show on the Starred page)</span></label>
     <div class="field">Subtasks</div>
     <div class="subs" id="dSubs"></div>
     <input id="dSubIn" placeholder="Add a subtask and press Enter" maxlength="200">
@@ -786,6 +789,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   function save() {
     st.updated = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+    try { localStorage.setItem("momentum-theme", st.settings.theme); } catch (e) {}
     pushRemote();
   }
   function find(id) { for (var i = 0; i < st.tasks.length; i++) if (st.tasks[i].id === id) return st.tasks[i]; return null; }
@@ -990,6 +994,12 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     if (t.estimate) meta.appendChild(el("span", null, t.estimate + " min"));
     if (t.subtasks.length) meta.appendChild(icText("check", t.subtasks.filter(function (s) { return s.done; }).length + "/" + t.subtasks.length));
     main.appendChild(meta);
+    if (t.timerEnd && t.timerEnd > Date.now()) {
+      var tm = el("span", "timer");
+      tm.dataset.end = String(t.timerEnd);
+      tm.dataset.id = t.id;
+      meta.appendChild(tm);
+    }
     var acts = el("div", "acts");
     if (t.status !== "done") {
       acts.appendChild(iconBtn(t.status === "backlog" ? "sun" : "archive", function () {
@@ -998,6 +1008,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         save(); render();
       }, t.status === "backlog" ? "Move to today" : "Move to backlog"));
     }
+    acts.appendChild(iconBtn("clock", function () { t.timerEnd = Date.now() + (t.estimate || 25) * 60000; save(); render(); }, "Start timer"));
     acts.appendChild(iconBtn("star", function () { t.starred = !t.starred; save(); render(); }, "Star", t.starred ? "on" : ""));
     acts.appendChild(iconBtn("copy", function () { duplicate(t); }, "Duplicate"));
     acts.appendChild(iconBtn("pencil", function () { openEdit(t.id); }, "Edit"));
@@ -1018,7 +1029,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   }
   function renderTasks() {
     var wrap = el("div", "stack");
-    wrap.appendChild(quickAdd());
+    if (view === "today") wrap.appendChild(quickAdd());
     var bar = el("div", "toolbar");
     var s = inputEl("search", "Search tasks   ( / )");
     s.value = q; s.setAttribute("aria-label", "Search tasks");
@@ -1086,7 +1097,21 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       render();
       showToast("Name updated");
     }, "btn"));
-    row.append(el("span", "avatar big", initials(name)), form);
+    var av = el("span", "avatar big", userAvatar ? "" : initials(name));
+    if (userAvatar) av.style.backgroundImage = "url(" + userAvatar + ")";
+    var up = el("input");
+    up.type = "file"; up.accept = "image/*"; up.hidden = true;
+    up.onchange = function () {
+      var f = up.files[0];
+      if (!f) return;
+      resizeImage(f, 160, function (data) {
+        userAvatar = data;
+        sb.auth.updateUser({ data: { avatar: data } });
+        render();
+        showToast("Photo updated");
+      });
+    };
+    row.append(av, up, fieldBtn("Upload photo", function () { up.click(); }, "ghost sm"), form);
     prof.appendChild(row);
     wrap.appendChild(prof);
     wrap.appendChild(grid("g4", [statTile(st.tasks.length, "Tasks"), statTile(st.goals.length, "Goals"), statTile(st.savings.length, "Savings goals")]));
@@ -1133,7 +1158,12 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     try { dn = new Intl.DisplayNames(undefined, { type: "currency" }); } catch (e) {}
     return codes.map(function (c) { return { code: c, label: c + " - " + (dn ? dn.of(c) : c) }; });
   }
-  function periodKey(p) { return p === "year" ? today().slice(0, 4) : today().slice(0, 7); }
+  function periodKey(p) {
+    if (p === "day") return today();
+    if (p === "week") { var d = dayOf(today()); return addDays(today(), -((d.getDay() + 6) % 7)); }
+    if (p === "year") return today().slice(0, 4);
+    return today().slice(0, 7);
+  }
   function renderProjects() {
     var wrap = el("div", "stack");
     var f = card("New project"), row = el("div", "row"), n = inputEl("text", "Project name");
@@ -1308,6 +1338,34 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     return c;
   }
 
+  var userAvatar = "";
+  function resizeImage(file, size, cb) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      var s = Math.min(img.width, img.height), c = document.createElement("canvas");
+      c.width = c.height = size;
+      c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      cb(c.toDataURL("image/jpeg", 0.8));
+    };
+    img.src = url;
+  }
+  function tickTimers() {
+    var now = Date.now(), expired = [];
+    document.querySelectorAll(".timer[data-end]").forEach(function (s) {
+      var left = +s.dataset.end - now;
+      if (left <= 0) expired.push(s.dataset.id);
+      else s.textContent = "Time left " + pad(Math.floor(left / 60000)) + ":" + pad(Math.floor(left / 1000) % 60);
+    });
+    if (expired.length) {
+      expired.forEach(function (id) {
+        var t = find(id);
+        if (t) { t.timerEnd = 0; showToast("Time is up: " + t.title); }
+      });
+      save(); render();
+    }
+  }
+
   function renderOverview() {
     var t0 = today(), open = st.tasks.filter(function (t) { return t.status !== "done"; });
     var dueToday = open.filter(function (t) { return t.due === t0; }).length;
@@ -1318,7 +1376,6 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     wrap.appendChild(grid("g4", [statTile(open.length, "Open tasks"), statTile(dueToday, "Due today"), statTile(overdue, "Overdue", overdue > 0), statTile(doneToday, "Done today")]));
     wrap.appendChild(modulesOverview());
     
-    wrap.appendChild(quickAdd());
     var main = grid("g2", []);
     var focus = open.filter(function (t) { return t.due && t.due <= t0; }).sort(cmp).slice(0, 8);
     var fc = card("Focus today");
@@ -1430,7 +1487,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var form = card("New goal");
     var n = inputEl("text", "Goal name"), tg = inputEl("number", "Target"), un = inputEl("text", "Unit, e.g. books"), dl = inputEl("date", "");
     var per = el("select");
-    [["month", "Monthly"], ["year", "Yearly"]].forEach(function (p) { var o = el("option", null, p[1]); o.value = p[0]; per.appendChild(o); });
+    [["day", "Daily"], ["week", "Weekly"], ["month", "Monthly"], ["year", "Yearly"]].forEach(function (p) { var o = el("option", null, p[1]); o.value = p[0]; per.appendChild(o); });
     var r = el("div", "row");
     r.append(n, tg, un, per, dl, fieldBtn("Add goal", function () {
       var name = n.value.trim();
@@ -1447,7 +1504,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       var c = el("div", "gcard"), tx = el("div", "gtext"), act = el("div", "acts");
       c.appendChild(ring(g.current / g.target * 100));
       tx.appendChild(el("span", "n", g.name));
-      tx.appendChild(el("span", "m", (g.period === "year" ? "Yearly" : "Monthly") + " · " + g.current + " of " + g.target + (g.unit ? " " + g.unit : "") + (g.deadline ? " · by " + shortDay(g.deadline) : "")));
+      tx.appendChild(el("span", "m", ({ day: "Daily", week: "Weekly", month: "Monthly", year: "Yearly" })[g.period || "month"] + " · " + g.current + " of " + g.target + (g.unit ? " " + g.unit : "") + (g.deadline ? " · by " + shortDay(g.deadline) : "")));
       act.appendChild(iconBtn("minus", function () { g.current = Math.max(0, g.current - 1); save(); render(); }, "Decrease"));
       act.appendChild(iconBtn("plus", function () { g.current += 1; save(); render(); }, "Increase"));
       act.appendChild(iconBtn("x", function () { st.goals = removeById(st.goals, g.id); save(); render(); }, "Delete goal", "del"));
@@ -1685,7 +1742,9 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   }
   function renderNav() {
     var box = $("nav");
-    $("avatar").textContent = initials(currentUser());
+    var hav = $("avatar");
+    hav.textContent = userAvatar ? "" : initials(currentUser());
+    hav.style.backgroundImage = userAvatar ? "url(" + userAvatar + ")" : "";
     box.replaceChildren();
     NAV.forEach(function (group) {
       var sec = el("div", "sec");
@@ -1761,6 +1820,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     $("dDue").value = t.due;
     $("dEst").value = t.estimate || "";
     $("dRemind").value = t.remind || "";
+    $("dStar").checked = !!t.starred;
     fillProjectSelect($("dProj"), t.project);
     $("dSubIn").value = "";
     renderSubs();
@@ -1788,6 +1848,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       if (t.remind !== $("dRemind").value) t.fired = false;
       t.remind = $("dRemind").value || "";
       t.project = $("dProj").value;
+      t.starred = $("dStar").checked;
       t.subtasks = draft.subtasks.filter(function (s) { return s.text.trim(); });
       if (t.status === "done") { if (!t.completedAt) t.completedAt = Date.now(); }
       else t.completedAt = 0;
@@ -1831,6 +1892,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     cloudUser = user;
     var name = (user.user_metadata && user.user_metadata.name) || (user.email || "Guest").split("@")[0];
     displayName = name;
+    userAvatar = (user.user_metadata && user.user_metadata.avatar) || "";
     $("who").textContent = name;
     $("login").hidden = true;
     $("app").hidden = false;
@@ -1847,6 +1909,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     setAuthMsg("");
   }
   function signOut() {
+    cloudSave();
     sb.auth.signOut().then(leaveApp, leaveApp);
   }
   $("loginForm").addEventListener("submit", function (e) {
@@ -1910,6 +1973,9 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   $("sheetClose").onclick = closeSheet;
   $("sheet").addEventListener("click", function (e) { if (e.target.id === "sheet") closeSheet(); });
   startSync();
+  try { var th = localStorage.getItem("momentum-theme"); if (th) document.documentElement.setAttribute("data-theme", th); } catch (e) {}
+  window.addEventListener("pagehide", cloudSave);
+  setInterval(tickTimers, 1000);
   setInterval(checkReminders, 20000);
   checkReminders();
   render();
