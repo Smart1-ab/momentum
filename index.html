@@ -494,6 +494,9 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
   .sheet-item.active { border-color: var(--gold); background: var(--gold-l); }
   .sheet-item .ic { width: 18px; height: 18px; flex-basis: 18px; }
 }
+.pw { position: relative; display: block; }
+.pw input { width: 100%; padding-right: 64px; }
+.pw-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--gold-d); font-weight: 600; cursor: pointer; padding: 6px 8px; }
 </style>
 </head>
 <body>
@@ -515,8 +518,11 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
     <div class="brand">Momentum</div>
     <h2>Welcome back</h2>
     <p class="note">Sign in to pick up where you left off.</p>
+    <label class="field">Your name (for new accounts) <input id="lName" maxlength="40" autocomplete="name"></label>
     <label class="field">Email <input id="lEmail" type="email" required autocomplete="email"></label>
-    <label class="field">Password <input id="lPass" type="password" minlength="6" required autocomplete="current-password"></label>
+    <label class="field">Password
+      <span class="pw"><input id="lPass" type="password" minlength="6" required autocomplete="current-password"><button type="button" class="pw-btn" id="togglePass">Show</button></span>
+    </label>
     <button class="btn" type="submit">Sign in</button>
     <button class="ghost" type="button" id="signUpBtn">Create account</button>
     <p class="note" id="authMsg"></p>
@@ -1055,9 +1061,8 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       modCard("finance", "Finance", money(saved) + " saved", target ? "Of " + money(target) + " in total targets" : "No savings goals yet", target ? saved / target * 100 : 0)
     ]);
   }
-  function currentUser() {
-    try { return localStorage.getItem("todo-user") || "Guest"; } catch (e) { return "Guest"; }
-  }
+  var displayName = "";
+  function currentUser() { return displayName || "Guest"; }
   function initials(n) {
     return n.split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase() || "?";
   }
@@ -1075,7 +1080,9 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     form.append(inp, fieldBtn("Save name", function () {
       var v = inp.value.trim();
       if (!v) return;
-      try { localStorage.setItem("todo-user", v); } catch (e) {}
+      displayName = v;
+      $("who").textContent = v;
+      sb.auth.updateUser({ data: { name: v } });
       render();
       showToast("Name updated");
     }, "btn"));
@@ -1822,7 +1829,8 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   function setAuthMsg(t) { $("authMsg").textContent = t; }
   function enterApp(user) {
     cloudUser = user;
-    var name = (user.email || "Guest").split("@")[0];
+    var name = (user.user_metadata && user.user_metadata.name) || (user.email || "Guest").split("@")[0];
+    displayName = name;
     $("who").textContent = name;
     $("login").hidden = true;
     $("app").hidden = false;
@@ -1856,11 +1864,16 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var email = $("lEmail").value.trim(), pass = $("lPass").value;
     if (!email || pass.length < 6) { setAuthMsg("Use a valid email and a password of at least 6 characters."); return; }
     setAuthMsg("Creating account...");
-    sb.auth.signUp({ email: email, password: pass }).then(function (r) {
+    sb.auth.signUp({ email: email, password: pass, options: { data: { name: $("lName").value.trim() } } }).then(function (r) {
       if (r.error) { setAuthMsg(r.error.message); return; }
       if (r.data.session) { $("lPass").value = ""; enterApp(r.data.user); }
       else setAuthMsg("Account created. Check your email to confirm, then sign in.");
     });
+  };
+  $("togglePass").onclick = function () {
+    var p = $("lPass"), show = p.type === "password";
+    p.type = show ? "text" : "password";
+    this.textContent = show ? "Hide" : "Show";
   };
   sb.auth.getSession().then(function (r) {
     if (r.data && r.data.session) enterApp(r.data.session.user);
