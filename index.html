@@ -1300,7 +1300,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   function setSync(t, bad) {
     var s = $("syncMsg");
     if (!s) return;
-    s.textContent = t;
+    s.textContent = bad ? t : "";
     s.className = "sync" + (bad ? " bad" : "");
   }
   var rtChannel = null;
