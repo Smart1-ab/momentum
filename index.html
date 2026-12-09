@@ -504,6 +504,39 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
 .boot { min-height: 100vh; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
 .sync { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
 .sync.bad { color: var(--high); }
+.tile.link { cursor: pointer; transition: border-color .2s, transform .2s; }
+.tile.link:hover { border-color: var(--gold); transform: translateY(-1px); }
+.login { background: #0b1020; color: #e5e7eb; grid-template-columns: 1fr 1fr; }
+.login .hero { padding: 0; min-height: 100vh; position: relative; overflow: hidden; }
+.hero-img { width: 100%; height: 100%; min-height: 100vh; object-fit: cover; display: block; }
+.hero-caption { position: absolute; left: 32px; right: 32px; bottom: 32px; background: rgba(15, 23, 42, .72); border: 1px solid rgba(255, 255, 255, .12); border-radius: 16px; padding: 18px 20px; color: #f8fafc; }
+.hero-caption b { display: block; font-size: 17px; margin-bottom: 4px; }
+.hero-caption span { font-size: 14px; color: #cbd5e1; }
+.login-card { background: transparent; border: none; box-shadow: none; color: #e5e7eb; align-self: center; justify-self: center; width: min(380px, calc(100% - 48px)); padding: 24px; }
+.login-card h2 { color: #f8fafc; font-size: 22px; }
+.login-card .brand { color: #f8fafc; font-size: 18px; }
+.login-card .note { color: #94a3b8; font-size: 13px; }
+.login-card .field { color: #cbd5e1; font-weight: 600; font-size: 13px; }
+.login-card input { background: #1e293b; border: 1px solid #334155; color: #f8fafc; min-height: 44px; }
+.login-card input:focus { border-color: #e9b949; box-shadow: 0 0 0 3px rgba(233, 185, 73, .18); }
+.login-card .pw-btn { color: #e9b949; }
+.login-card .btn { background: #e9b949; color: #111827; min-height: 46px; width: 100%; }
+.login-card .btn:hover { background: #d9a52e; }
+.login-card .ghost { background: none; border: none; color: #e9b949; padding: 4px 0; cursor: pointer; align-self: flex-end; }
+.login-card .ghost.backToLogin { align-self: center; color: #94a3b8; }
+.login-card .foot { text-align: center; margin: 4px 0 0; }
+.linkbtn { background: none; border: none; color: #94a3b8; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.policy { padding: 28px; display: flex; flex-direction: column; gap: 12px; max-height: 80vh; overflow-y: auto; }
+.policy h2 { margin: 0; font-size: 22px; }
+.policy p { margin: 0; font-size: 14px; line-height: 1.55; }
+.policy .pmeta { color: var(--muted); font-size: 12px; }
+.policy .btn { align-self: flex-end; }
+@media (max-width: 900px) {
+  .login { grid-template-columns: 1fr; }
+  .login .hero { min-height: 240px; }
+  .hero-img { min-height: 240px; }
+  .hero-caption { left: 16px; right: 16px; bottom: 16px; }
+}
 </style>
 </head>
 <body>
@@ -511,16 +544,8 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
 <div id="boot" class="boot">Loading...</div>
 <div class="login" id="login" hidden>
   <section class="hero">
-    <div class="hero-top"><span class="hero-logo"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="18" fill="#c9a13b"/><circle cx="12.5" cy="14" r="2.2" fill="#2e2818"/><circle cx="23.5" cy="14" r="2.2" fill="#2e2818"/><path d="M10.5 20.5q7.5 7 15 0" fill="none" stroke="#2e2818" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="hero-brand">Momentum</span></div>
-    <span class="eyebrow">Plan, focus and grow</span>
-    <h1>Organise your days <em>and your goals.</em></h1>
-    <p class="lead">Tasks, a weekly planner, goals and savings, all in one calm workspace.</p>
-    <div class="feats">
-      <div class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/></svg></span><div><h3>Smart tasks</h3><p>Lists, subtasks and reminders that keep you on track.</p></div></div>
-      <div class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24"><path d="M3 4h18v18H3z"/><path d="M3 10h18M9 22V10"/></svg></span><div><h3>Weekly planner</h3><p>See the whole week and plan each day in one view.</p></div></div>
-      <div class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg></span><div><h3>Goals</h3><p>Set targets, track progress and celebrate every win.</p></div></div>
-      <div class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12v3"/><path d="M16 13h3"/></svg></span><div><h3>Savings</h3><p>Savings targets and progress in one place.</p></div></div>
-    </div>
+    <img class="hero-img" src="hero.svg" alt="">
+    <div class="hero-caption"><b>Get more done, one task at a time</b><span>Tasks, goals, finances and habits in one calm workspace.</span></div>
   </section>
   <form class="login-card" id="loginForm" autocomplete="on">
     <div class="brand">Momentum</div>
@@ -534,6 +559,7 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
     <button class="ghost" type="button" id="forgotBtn">Forgot password?</button>
     <button class="ghost" type="button" id="signUpBtn">Create account</button>
     <p class="note" id="authMsg"></p>
+    <p class="foot"><button type="button" class="linkbtn" id="privacyLink">Privacy</button></p>
   </form>
   <form class="login-card" id="signupForm" autocomplete="on" hidden>
     <div class="brand">Momentum</div>
@@ -601,6 +627,20 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
     <div id="sheetBody"></div>
   </div>
 </div>
+<dialog id="privacyDlg">
+  <div class="policy">
+    <h2>Privacy notice</h2>
+    <p class="pmeta">Last updated: 9 December 2026</p>
+    <p><b>What we collect.</b> Your email address and display name, a profile photo if you upload one, and the tasks, projects, goals, savings, transactions, habits and settings you enter.</p>
+    <p><b>How we use it.</b> To sign you in, keep your information in sync across your devices, and show your planner, goal and finance summaries. We do not sell your information or use it for advertising.</p>
+    <p><b>Where it is stored.</b> Your account and app information is stored with Supabase, a secure cloud database. Each account can only read and change its own information. A copy is also kept on the device you use, so the app works offline.</p>
+    <p><b>Passwords.</b> Passwords are handled by Supabase Authentication. They are not shown to us or stored as readable text.</p>
+    <p><b>Your choices.</b> You can change your name, photo and password, delete individual items, delete all your data, or sign out on any device from the Account page.</p>
+    <p><b>Reminders and timers.</b> These run only while the app is open in your browser.</p>
+    <p><b>Contact.</b> [Add your contact email here]</p>
+    <button class="btn" type="button" id="privacyClose">Close</button>
+  </div>
+</dialog>
 <dialog id="dlg">
   <form id="dForm" method="dialog">
     <h2>Edit task</h2>
@@ -673,7 +713,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     today: "Due today and overdue", upcoming: "Scheduled for later", reminders: "Tasks with a reminder time",
     starred: "Tasks you marked as important", backlog: "Parked for later", done: "Completed tasks",
     planner: "Plan your week, one day at a time", goals: "Track what you are working towards",
-    finance: "Income, expenses, budgets and savings", projects: "Create projects and track their tasks", account: "Profile, data and sign-in"
+    finance: "Income, expenses, budgets and savings", open: "All tasks that are not done yet", overdue: "Tasks past their due date", duetoday: "Tasks due today", projects: "Create projects and track their tasks", account: "Profile, data and sign-in"
   };
   var MODS = { planner: 1, goals: 1, finance: 1 };
   var DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -841,6 +881,9 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     if (v === "today") return open && t.status !== "backlog" && !!t.due && t.due <= t0;
     if (v === "upcoming") return open && t.status !== "backlog" && (!t.due || t.due > t0);
     if (v === "reminders") return open && !!t.remind;
+    if (v === "open") return open;
+    if (v === "overdue") return open && !!t.due && t.due < today();
+    if (v === "duetoday") return open && t.due === today();
     if (v === "starred") return open && !!t.starred;
     if (v === "backlog") return t.status === "backlog";
     if (v === "done") return t.status === "done";
@@ -1466,6 +1509,14 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     }
   }
 
+  function linkTile(v, label, value, warn) {
+    var t = statTile(value, label, warn);
+    t.classList.add("link");
+    t.setAttribute("role", "button");
+    t.tabIndex = 0;
+    t.onclick = function () { view = v; render(); window.scrollTo({ top: 0 }); };
+    return t;
+  }
   function renderOverview() {
     var t0 = today(), open = st.tasks.filter(function (t) { return t.status !== "done"; });
     var dueToday = open.filter(function (t) { return t.due === t0; }).length;
@@ -1473,7 +1524,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var doneToday = st.tasks.filter(function (t) { return t.status === "done" && t.completedAt && fmt(new Date(t.completedAt)) === t0; }).length;
     var wrap = el("div", "stack");
     wrap.appendChild(greeting());
-    wrap.appendChild(grid("g4", [statTile(open.length, "Open tasks"), statTile(dueToday, "Due today"), statTile(overdue, "Overdue", overdue > 0), statTile(doneToday, "Done today")]));
+    wrap.appendChild(grid("g4", [linkTile("open", "Open tasks", open.length), linkTile("duetoday", "Due today", dueToday), linkTile("overdue", "Overdue", overdue, overdue > 0), linkTile("done", "Done today", doneToday)]));
     wrap.appendChild(modulesOverview());
     
     var main = grid("g2", []);
@@ -1827,6 +1878,8 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   function titleOf(v) {
     if (v.indexOf("p:") === 0) return v.slice(2);
     if (v === "account") return "Account";
+    var extra = { open: "Open tasks", overdue: "Overdue", duetoday: "Due today" };
+    if (extra[v]) return extra[v];
     var out = "";
     NAV.forEach(function (g) { g[1].forEach(function (it) { if (it[0] === v) out = it[1]; }); });
     return out;
@@ -2031,6 +2084,8 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   document.querySelectorAll(".backToLogin").forEach(function (b) {
     b.onclick = function () { setAuthMsg(""); showPanel("loginForm"); };
   });
+  $("privacyLink").onclick = function () { $("privacyDlg").showModal(); };
+  $("privacyClose").onclick = function () { $("privacyDlg").close(); };
   $("togglePass").onclick = function () {
     var p = $("lPass"), show = p.type === "password";
     p.type = show ? "text" : "password";
