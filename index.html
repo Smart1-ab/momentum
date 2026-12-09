@@ -597,7 +597,6 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
       </label>
       <label class="field">Due date <input type="date" id="dDue"></label>
       <label class="field">Estimate (minutes) <input type="number" id="dEst" min="0" max="1440" step="5"></label>
-      <label class="field">Remind me <input type="datetime-local" id="dRemind"></label>
     </div>
     <label class="field"><span><input type="checkbox" id="dStar"> Starred (show on the Starred page)</span></label>
     <div class="field">Subtasks</div>
@@ -629,7 +628,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   var KEY = "todo-pro-v1", OLD = "todo-items-v1";
   var PRIO = { low: 1, normal: 2, high: 3 }, PL = { low: "Low", normal: "Medium", high: "High" };
   var NAV = [
-    ["Tasks", [["overview", "Overview", "grid"], ["today", "Today", "sun"], ["upcoming", "Upcoming", "arrow"], ["reminders", "Reminders", "bell"], ["starred", "Starred", "star"], ["backlog", "Backlog", "archive"], ["done", "Completed", "done"]]],
+    ["Tasks", [["overview", "Overview", "grid"], ["today", "Today", "sun"], ["upcoming", "Upcoming", "arrow"], ["starred", "Starred", "star"], ["backlog", "Backlog", "archive"], ["done", "Completed", "done"]]],
     ["Planning", [["planner", "Planner", "planner"], ["goals", "Goals", "target"]]],
     ["Workspace", [["projects", "Projects", "folder"]]],
     ["Money", [["finance", "Finance", "wallet"]]]
@@ -951,13 +950,14 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       var o = el("option", null, p[1]); o.value = p[0]; rp.appendChild(o);
     });
     var du = inputEl("date", ""); du.setAttribute("aria-label", "Due date");
+    var mins = inputEl("number", "Minutes"); mins.min = "0"; mins.setAttribute("aria-label", "Work minutes");
     var bk = el("label"), cb = inputEl("checkbox", "");
     cb.type = "checkbox";
     bk.appendChild(cb);
     bk.appendChild(document.createTextNode("Backlog"));
     var sp = el("span", "sp");
     var go = el("button", "btn", "Add task"); go.type = "submit";
-    r.append(pj, pr, rp, du, bk, sp, go);
+    r.append(pj, pr, rp, du, mins, bk, sp, go);
     f.append(ti, r);
     f.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -965,7 +965,8 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       if (!raw) return;
       var due = du.value || (view === "today" ? today() : "");
       var backlog = cb.checked || view === "backlog";
-      st.tasks.unshift(blank({ title: raw, project: pj.value, priority: pr.value, repeat: rp.value, due: due, status: backlog ? "backlog" : "todo" }));
+      var mv = parseInt(mins.value, 10) || 0;
+      st.tasks.unshift(blank({ title: raw, project: pj.value, priority: pr.value, repeat: rp.value, due: due, status: backlog ? "backlog" : "todo", estimate: mv, timerEnd: mv > 0 ? Date.now() + mv * 60000 : 0 }));
       save(); render();
     });
     return f;
@@ -989,7 +990,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     if (t.status === "doing") meta.appendChild(el("span", "inprog", "In progress"));
     if (t.status === "backlog") meta.appendChild(el("span", "pill", "Backlog"));
     if (t.project) meta.appendChild(el("span", "pill", t.project));
-    if (t.remind) meta.appendChild(icText("clock", fmtRemind(t.remind)));
+    
     if (t.repeat !== "none") meta.appendChild(icText("repeat", t.repeat));
     if (t.estimate) meta.appendChild(el("span", null, t.estimate + " min"));
     if (t.subtasks.length) meta.appendChild(icText("check", t.subtasks.filter(function (s) { return s.done; }).length + "/" + t.subtasks.length));
@@ -1008,7 +1009,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         save(); render();
       }, t.status === "backlog" ? "Move to today" : "Move to backlog"));
     }
-    acts.appendChild(iconBtn("clock", function () { t.timerEnd = Date.now() + (t.estimate || 25) * 60000; save(); render(); }, "Start timer"));
+    
     acts.appendChild(iconBtn("star", function () { t.starred = !t.starred; save(); render(); }, "Star", t.starred ? "on" : ""));
     acts.appendChild(iconBtn("copy", function () { duplicate(t); }, "Duplicate"));
     acts.appendChild(iconBtn("pencil", function () { openEdit(t.id); }, "Edit"));
@@ -1124,11 +1125,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       showToast("All data deleted");
     }, "ghost danger");
     sess.appendChild(accRow("Delete all data", "Removes every task, goal, savings target and habit on this device.", rb));
-    var nt = card("Reminders and offline");
-    var perm = ("Notification" in window) ? Notification.permission : "unsupported";
-    var status = perm === "granted" ? "On. Reminders appear as device notifications and repeat every 10 minutes until the task is done." : perm === "denied" ? "Blocked in your browser settings. Allow notifications for this site to receive them." : perm === "unsupported" ? "Not supported in this browser." : "Off. Turn this on to get device notifications for reminders.";
-    nt.appendChild(accRow("Device notifications", status, perm === "default" ? fieldBtn("Turn on", enableAlerts, "btn") : el("span", "pill", perm === "granted" ? "On" : "Off")));
-    nt.appendChild(accRow("Offline", "Your tasks and reminders are saved on this device. Reminders fire while Momentum is open in a browser tab.", el("span", "pill", navigator.onLine ? "Online" : "Offline")));
+
     var pref = card("Preferences"), themeSel = el("select"), curSel = el("select");
     [["dark", "Dark"], ["light", "Light"]].forEach(function (p) { var o = el("option", null, p[1]); o.value = p[0]; if (st.settings.theme === p[0]) o.selected = true; themeSel.appendChild(o); });
     currencyList().forEach(function (c) { var o = el("option", null, c.label); o.value = c.code; if (c.code === st.settings.currency) o.selected = true; curSel.appendChild(o); });
@@ -1137,17 +1134,17 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     pref.appendChild(accRow("Theme", "Dark is the default. Your choice applies on every device you sign in on.", themeSel));
     pref.appendChild(accRow("Currency", "Used for every amount in the app, including Naira (NGN).", curSel));
     wrap.appendChild(pref);
-    wrap.appendChild(nt);
+    
     wrap.appendChild(sess);
     return wrap;
   }
 
   function greeting() {
     var h = new Date().getHours();
-    var part = h < 12 ? ["Good morning", "🌅"] : h < 17 ? ["Good afternoon", "☀️"] : ["Good evening", "🌙"];
+    var word = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
     var g = el("div", "greet");
-    g.appendChild(el("h2", "greet-t", part[0] + ", " + currentUser() + " " + part[1]));
-    g.appendChild(el("p", "greet-s", "Here is your day at a glance."));
+    g.appendChild(el("h2", "greet-t", word + ", " + currentUser() + " 👋"));
+    g.appendChild(el("p", "greet-s", new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })));
     return g;
   }
 
@@ -1386,15 +1383,6 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       fc.appendChild(l);
     }
     var side = el("div", "stack");
-    var rc = card("Upcoming reminders");
-    var rem = open.filter(function (t) { return t.remind; }).sort(function (a, b) { return a.remind < b.remind ? -1 : 1; }).slice(0, 5);
-    if (!rem.length) rc.appendChild(el("div", "empty", "No reminders set."));
-    rem.forEach(function (t) {
-      var r = el("div", "mini");
-      r.appendChild(el("span", "mini-t", t.title));
-      r.appendChild(icText("clock", fmtRemind(t.remind), "mini-m"));
-      rc.appendChild(r);
-    });
     var pc = card("Projects");
     if (!projects().length) pc.appendChild(el("div", "empty", "No projects yet. Add one from the sidebar."));
     projects().forEach(function (p) {
@@ -1405,7 +1393,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       r.append(top, bar(all.length ? dn / all.length * 100 : 0));
       pc.appendChild(r);
     });
-    side.append(rc, pc);
+    side.append(pc);
     main.append(fc, side);
     wrap.appendChild(main);
     return wrap;
@@ -1819,7 +1807,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     $("dRepeat").value = t.repeat;
     $("dDue").value = t.due;
     $("dEst").value = t.estimate || "";
-    $("dRemind").value = t.remind || "";
+    
     $("dStar").checked = !!t.starred;
     fillProjectSelect($("dProj"), t.project);
     $("dSubIn").value = "";
@@ -1845,8 +1833,8 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       t.repeat = $("dRepeat").value;
       t.due = $("dDue").value;
       t.estimate = Math.max(0, parseInt($("dEst").value, 10) || 0);
-      if (t.remind !== $("dRemind").value) t.fired = false;
-      t.remind = $("dRemind").value || "";
+      
+      
       t.project = $("dProj").value;
       t.starred = $("dStar").checked;
       t.subtasks = draft.subtasks.filter(function (s) { return s.text.trim(); });
@@ -1893,6 +1881,8 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var name = (user.user_metadata && user.user_metadata.name) || (user.email || "Guest").split("@")[0];
     displayName = name;
     userAvatar = (user.user_metadata && user.user_metadata.avatar) || "";
+    if (localStorage.getItem("momentum-owner") !== user.id) st = normalize({ settings: st.settings });
+    try { localStorage.setItem("momentum-owner", user.id); } catch (e) {}
     $("who").textContent = name;
     $("login").hidden = true;
     $("app").hidden = false;
@@ -1975,8 +1965,9 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   startSync();
   try { var th = localStorage.getItem("momentum-theme"); if (th) document.documentElement.setAttribute("data-theme", th); } catch (e) {}
   window.addEventListener("pagehide", cloudSave);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") cloudSave(); });
   setInterval(tickTimers, 1000);
-  setInterval(checkReminders, 20000);
+
   checkReminders();
   render();
 })();
