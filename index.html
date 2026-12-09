@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Momentum</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#c9a13b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Momentum">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23c9a13b'/%3E%3Cpath d='M10 19q6 6 12 0' fill='none' stroke='%232e2818' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='13' r='1.8' fill='%232e2818'/%3E%3Ccircle cx='20' cy='13' r='1.8' fill='%232e2818'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f7f2e7; --side: #fbf8f0; --card: #fffdf8; --soft: #f3ecdb; --line: #e7dcc2;
+  --text: #2e2818; --muted: #8a7f66; --gold: #c9a13b; --gold-d: #8f6d12; --gold-l: #f5e8bf;
+  --high: #b5452b; --normal: #c9a13b; --low: #5f8a3a; --r: 14px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+button, input, select, textarea { font: inherit; }
+input, select, textarea {
+  color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 9px;
+  padding: 9px 11px; outline: none; min-width: 0;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201, 161, 59, .18); }
+
+/* Layout */
+.app { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+aside {
+  background: var(--side); border-right: 1px solid var(--line); padding: 24px 16px;
+  display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; overflow: hidden;
+}
+main { padding: 36px 44px; min-width: 0; max-width: 1180px; width: 100%; }
+@media (max-width: 1000px) { .g2 { grid-template-columns: 1fr; } .g4 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 760px) {
+  .app { grid-template-columns: 1fr; }
+  aside { position: static; height: auto; }
+  main { padding: 22px 16px; }
+}
+
+/* Sidebar */
+.brand { font: 700 20px Georgia, serif; padding: 0 8px; }
+.brand span { color: var(--gold-d); font-style: italic; font-weight: 400; margin-left: 4px; }
+.who { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.hi { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.name { font: 600 15px Georgia, serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sec { display: flex; flex-direction: column; gap: 2px; }
+.sec-h { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 0 10px 6px; }
+.nav-b {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+  background: none; border: none; border-radius: 9px; padding: 8px 10px; color: var(--text); cursor: pointer; text-align: left;
+}
+.nav-b:hover { background: rgba(201, 161, 59, .12); }
+.nav-b.active { background: var(--card); box-shadow: inset 3px 0 0 var(--gold); font-weight: 600; }
+.lbl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cnt { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.psec form { display: flex; gap: 6px; margin-top: 8px; }
+.psec input { flex: 1; padding: 7px 9px; font-size: 13px; }
+
+/* Page head */
+.page-head { margin-bottom: 26px; }
+.page-head h1 { font: 700 28px Georgia, serif; margin: 0; }
+.page-head p { margin: 4px 0 0; color: var(--muted); }
+.stack { display: flex; flex-direction: column; gap: 20px; }
+.grid { display: grid; gap: 20px; }
+.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.g2 { grid-template-columns: 1.6fr 1fr; }
+
+/* Cards and tiles */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; min-width: 0; }
+.card-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+.card-h h2 { margin: 0; font: 700 16px Georgia, serif; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; }
+.tile b { display: block; font: 700 26px Georgia, serif; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 12px; color: var(--muted); }
+.tile.warn b { color: var(--high); }
+.mini { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.mini:last-child { border-bottom: none; }
+.mini-top { display: flex; justify-content: space-between; gap: 8px; }
+.mini-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.mini-m { font-size: 12px; color: var(--muted); }
+.empty { padding: 32px 16px; text-align: center; color: var(--muted); }
+
+/* Buttons */
+.btn { background: var(--gold); color: #2e2818; border: none; border-radius: 9px; padding: 9px 16px; font-weight: 600; cursor: pointer; }
+.btn:hover { background: #b8912c; }
+.ghost { background: var(--card); border: 1px solid var(--line); color: var(--text); border-radius: 9px; padding: 8px 12px; cursor: pointer; }
+.ghost:hover { border-color: var(--gold); }
+.ghost.sm { padding: 5px 10px; font-size: 13px; }
+.ghost.danger { color: var(--high); }
+.icon-b { display: inline-flex; align-items: center; justify-content: center; background: none; border: none; color: var(--muted); padding: 5px; border-radius: 7px; cursor: pointer; }
+.icon-b:hover { background: var(--soft); color: var(--text); }
+.icon-b.del:hover { color: var(--high); }
+.icon-b.on { color: var(--gold); }
+.icon-b.on .ic { fill: currentColor; }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 16px; }
+.meta .ic { width: 13px; height: 13px; flex-basis: 13px; vertical-align: -2px; }
+
+/* Progress */
+.bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.fill { height: 100%; background: var(--gold); border-radius: 99px; transition: width .3s; }
+.ring { --p: 0; width: 84px; height: 84px; flex: 0 0 84px; border-radius: 50%; background: conic-gradient(var(--gold) calc(var(--p) * 1%), var(--line) 0); display: flex; align-items: center; justify-content: center; }
+.ring span { width: 66px; height: 66px; border-radius: 50%; background: var(--card); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; }
+.dash-head { display: flex; align-items: center; gap: 20px; }
+.dash-head p { margin: 0; color: var(--muted); }
+
+/* Quick add */
+.quick { display: flex; flex-direction: column; gap: 10px; }
+.quick .t { font-size: 16px; border: none; background: transparent; padding: 6px 2px; }
+.quick .t:focus { box-shadow: none; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row .sp { flex: 1; }
+.row label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.row .sep { border-top: 1px solid var(--line); padding-top: 10px; }
+
+/* Task list */
+.toolbar { display: flex; gap: 8px; margin: 20px 0 12px; }
+.toolbar input { flex: 1; }
+.list { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.list.plain { border: none; background: none; border-radius: 0; overflow: visible; }
+.task { display: flex; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--line); align-items: flex-start; }
+.plain .task { padding: 12px 0; }
+.task:last-child { border-bottom: none; }
+.task:hover { background: #fbf7ec; }
+.plain .task:hover { background: none; }
+.check { flex: 0 0 20px; width: 20px; height: 20px; margin-top: 2px; border-radius: 50%; border: 2px solid #b9a77f; background: none; padding: 0; position: relative; cursor: pointer; }
+.check:hover { border-color: var(--gold); }
+.task.done .check { background: var(--gold); border-color: var(--gold); }
+.task.done .check::after { content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.main { flex: 1; min-width: 0; }
+.title { cursor: pointer; overflow-wrap: anywhere; font-weight: 500; }
+.task.done .title { color: var(--muted); text-decoration: line-through; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; font-size: 12px; color: var(--muted); align-items: center; }
+.pri { display: inline-flex; align-items: center; gap: 6px; }
+.pri::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--normal); }
+.pri.high::before { background: var(--high); }
+.pri.low::before { background: var(--low); }
+.pill { background: var(--soft); border-radius: 6px; padding: 1px 8px; }
+.over { color: var(--high); font-weight: 600; }
+.inprog { color: var(--gold-d); font-weight: 600; }
+.acts { display: flex; gap: 2px; flex-shrink: 0; }
+
+/* Planner */
+.week-nav { display: flex; align-items: center; gap: 8px; }
+.week-nav .range { flex: 1; text-align: center; font-weight: 600; }
+.pgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.pcol { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 10px; min-height: 200px; display: flex; flex-direction: column; gap: 8px; }
+.pcol.today { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-l); }
+.phd { display: flex; flex-direction: column; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.phd .dn { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.phd .dd { font-weight: 600; }
+.pitem { background: var(--bg); border-radius: 9px; padding: 7px 8px; font-size: 13px; }
+.ptop { display: flex; align-items: center; gap: 4px; }
+.ptitle { flex: 1; cursor: pointer; overflow-wrap: anywhere; }
+.pmeta { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; }
+.padd { font-size: 12px; padding: 6px 8px; border-radius: 8px; width: 100%; }
+@media (max-width: 1000px) { .pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Goals */
+.gcard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.gcard { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; display: flex; gap: 16px; align-items: center; }
+.gcard .ring { width: 66px; height: 66px; flex-basis: 66px; }
+.gcard .ring span { width: 50px; height: 50px; font-size: 12px; }
+.gtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.gtext .n { font-weight: 600; overflow-wrap: anywhere; }
+.gtext .m { font-size: 12px; color: var(--muted); }
+
+/* Tables */
+.scroll { overflow-x: auto; border-radius: var(--r); }
+.tbl { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+.tbl th, .tbl td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--bg); }
+.tbl tr:last-child td { border-bottom: none; }
+.tbl input { width: 96px; padding: 6px 8px; }
+.tbl .bar { min-width: 120px; }
+.tbl .acts { align-items: center; flex-wrap: wrap; }
+.heat th, .heat td { text-align: center; padding: 8px 6px; }
+.heat td.hn { text-align: left; font-weight: 500; white-space: nowrap; }
+.hcell { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; padding: 0; }
+.hcell.on { background: var(--gold); border-color: var(--gold); }
+.hcell.now { box-shadow: 0 0 0 2px var(--gold-l); }
+
+/* Login */
+.login { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: var(--bg); z-index: 50; }
+.login-card { width: min(390px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 24px 60px rgba(60, 45, 10, .12); }
+.login-card h2 { font: 700 24px Georgia, serif; margin: 6px 0 0; }
+.login-card .field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.login-card .field input { color: var(--text); font-size: 15px; }
+.login-card .note { font-size: 12px; color: var(--muted); margin: 0; }
+.login-card .brand { padding: 0; }
+
+/* Dialog */
+dialog { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 0; width: min(580px, 94vw); box-shadow: 0 24px 60px rgba(60, 45, 10, .2); }
+dialog::backdrop { background: rgba(46, 40, 24, .3); }
+dialog form { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+dialog h2 { margin: 0; font: 700 22px Georgia, serif; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.field input, .field select, .field textarea { color: var(--text); font-size: 15px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.subs { display: flex; flex-direction: column; gap: 6px; }
+.sub-row { display: flex; gap: 8px; align-items: center; }
+.sub-row input[type="text"] { flex: 1; }
+.sub-row.done input[type="text"] { text-decoration: line-through; color: var(--muted); }
+.dfoot { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.dfoot .r { display: flex; gap: 8px; }
+
+/* Toast */
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2e2818; color: #fbf6e9; padding: 11px 16px; border-radius: 10px; display: flex; gap: 16px; align-items: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .2); z-index: 60; }
+.toast button { background: none; border: none; color: var(--gold); font-weight: 600; cursor: pointer; }
+.toast button[hidden] { display: none; }
+/* Refinements: typography, navigation toggle, account page */
+body { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-feature-settings: "cv11", "ss01"; font-size: 14px; }
+.page-head h1, .card-h h2, .tile b, .brand, .brand span, .name, .login-card h2, dialog h2, .ring span, .mod-card b, .avatar { font-family: Inter, -apple-system, "Segoe UI", sans-serif; }
+.page-head h1 { font-weight: 700; letter-spacing: -.02em; font-size: 28px; }
+.card-h h2 { font-weight: 600; letter-spacing: -.01em; font-size: 15px; }
+.tile b { letter-spacing: -.02em; }
+.brand { font-weight: 700; letter-spacing: -.02em; }
+.brand span { font-style: normal; font-weight: 500; color: var(--gold-d); }
+.name { font-weight: 600; font-size: 14px; }
+.head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.app.nav-hidden { grid-template-columns: 76px 1fr; }
+.app.nav-hidden aside { display: flex; padding: 20px 12px; }
+.app.nav-hidden aside .brand { font-size: 0; justify-content: center; padding: 0; }
+.app.nav-hidden #hideNav { padding: 5px 6px; }
+.app.nav-hidden .who { background: none; border: none; padding: 0; justify-content: center; }
+.app.nav-hidden .who > div:first-child, .app.nav-hidden .sec-h, .app.nav-hidden .cnt, .app.nav-hidden .psec { display: none; }
+.app.nav-hidden .nav-b { justify-content: center; padding: 10px 0; }
+.app.nav-hidden .lbl { font-size: 0; gap: 0; justify-content: center; }
+
+.who { cursor: pointer; transition: border-color .2s; }
+.who:hover, .who:focus-visible { border-color: var(--gold); outline: none; }
+.who { order: 10; margin-top: auto; }
+#navToggle { display: none; }
+aside .brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
+aside .brand:hover { opacity: .85; }
+.greet { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
+.greet-t { font: 700 26px/1.2 Inter, sans-serif; letter-spacing: -.02em; margin: 0; }
+.greet-s { margin: 0; color: var(--muted); }
+.app.nav-hidden #navToggle { display: none; }
+.avatar { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; background: var(--gold-l); color: var(--gold-d); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+.avatar.big { width: 72px; height: 72px; flex-basis: 72px; font-size: 24px; }
+.acct { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.acct-form { display: flex; gap: 8px; flex: 1; min-width: 240px; }
+.acct-form input { flex: 1; }
+.acct-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.acct-row:last-child { border-bottom: none; }
+.acct-row p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.mod-card { display: flex; flex-direction: column; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; text-align: left; cursor: pointer; font: inherit; color: var(--text); transition: border-color .2s, transform .2s; }
+.mod-card:hover { border-color: var(--gold); transform: translateY(-1px); }
+.mod-card .k { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.mod-card b { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+.mod-card small { color: var(--muted); font-size: 12px; }
+/* Landing login */
+.login { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); padding: 0; overflow-y: auto; background: radial-gradient(900px 520px at 0% 0%, rgba(233, 196, 106, .35), transparent 60%), radial-gradient(700px 500px at 100% 100%, rgba(201, 161, 59, .22), transparent 60%), var(--bg); }
+.hero { padding: 56px 64px; display: flex; flex-direction: column; justify-content: center; gap: 26px; min-width: 0; }
+.hero-top { display: flex; align-items: center; gap: 10px; }
+.hero-logo { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #e9c46a, #b8860b); box-shadow: 0 8px 20px rgba(201, 161, 59, .35); }
+.hero-brand { font: 700 22px Inter, sans-serif; letter-spacing: -.02em; }
+.hero-brand span { color: var(--gold-d); font-weight: 500; }
+.eyebrow { align-self: flex-start; display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--gold-d); font-weight: 600; }
+.hero h1 { font: 700 52px/1.05 Inter, sans-serif; letter-spacing: -.035em; margin: 0; max-width: 16ch; }
+.hero h1 em { font-style: normal; color: var(--gold-d); }
+.lead { font-size: 17px; color: var(--muted); max-width: 48ch; margin: 0; }
+.feats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 580px; }
+.feat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; gap: 12px; align-items: flex-start; box-shadow: 0 10px 30px rgba(139, 101, 8, .06); }
+.feat-ic { flex: 0 0 38px; width: 38px; height: 38px; border-radius: 11px; background: var(--gold-l); color: var(--gold-d); display: flex; align-items: center; justify-content: center; }
+.feat-ic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.feat h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.feat p { margin: 3px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.login-card { align-self: center; justify-self: center; width: min(400px, calc(100% - 48px)); margin: 40px 0; padding: 36px; box-shadow: 0 30px 80px rgba(139, 101, 8, .16); }
+.login-card .btn { width: 100%; padding: 12px; }
+@media (max-width: 900px) {
+  .login { grid-template-columns: 1fr; }
+  .hero { padding: 40px 24px 0; }
+  .hero h1 { font-size: 38px; }
+  .feats { grid-template-columns: 1fr; }
+  .login-card { margin: 28px auto 40px; }
+}
+.app .head-row { align-items: center; }
+.app .head-row .who { order: 0; margin-top: 0; display: flex; align-items: center; gap: 10px; padding: 5px 14px 5px 5px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); flex-shrink: 0; }
+.app .head-row .who:hover { border-color: var(--gold); }
+.app .head-row .who > div:first-child { display: block !important; }
+.app .head-row .who .hi { display: none; }
+.app .head-row .who .name { font-size: 14px; max-width: 180px; }
+.app .head-row .avatar { width: 32px; height: 32px; flex-basis: 32px; font-size: 12px; }
+/* Phone layout */
+@media (max-width: 760px) {
+  .app, .app.nav-hidden { grid-template-columns: 1fr; }
+  aside, .app.nav-hidden aside { position: static; height: auto; overflow: visible; padding: 14px 14px 10px; gap: 12px; border-right: none; border-bottom: 1px solid var(--line); }
+  .app.nav-hidden aside .brand { font-size: 20px; justify-content: space-between; }
+  .app.nav-hidden #nav, .app.nav-hidden .psec { display: none; }
+  .sec-h { display: none; }
+  #nav { flex-direction: row !important; flex-wrap: wrap !important; gap: 6px !important; }
+  .sec { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .nav-b { width: auto; padding: 7px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13px; }
+  .nav-b.active { border-color: var(--gold); background: var(--gold-l); box-shadow: none; }
+  .nav-b .cnt { display: none; }
+  .psec form { margin-top: 4px; }
+  main { padding: 20px 16px 40px; }
+  .page-head { margin-bottom: 18px; }
+  .page-head h1 { font-size: 22px; }
+  .head-row { flex-wrap: wrap; gap: 10px; align-items: center; }
+  .app .head-row .who .name { max-width: 120px; }
+  .greet-t { font-size: 22px; }
+  .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .g2 { grid-template-columns: 1fr; }
+  .tile { padding: 14px; }
+  .tile b { font-size: 22px; }
+  .card { padding: 16px; }
+  .quick .row { gap: 8px; }
+  .quick .row select, .quick .row input[type="date"], .quick .row label { flex: 1 1 calc(50% - 4px); }
+  .quick .row .btn { flex: 1 1 100%; }
+  .quick .row .sp { display: none; }
+  .toolbar { flex-direction: column; }
+  .task { padding: 12px 14px; gap: 10px; }
+  .acts { gap: 0; }
+  .pgrid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; padding-bottom: 6px; }
+  .pcol { flex: 0 0 78%; scroll-snap-align: start; min-height: 0; }
+  .dash-head { flex-wrap: wrap; }
+  .gcard-grid { grid-template-columns: 1fr; }
+  .grid2 { grid-template-columns: 1fr; }
+  .acct-form { min-width: 0; flex-wrap: wrap; }
+  dialog { width: calc(100vw - 24px); }
+  dialog form { padding: 18px; }
+  .toast { left: 12px; right: 12px; transform: none; justify-content: space-between; }
+  .hero { padding: 32px 20px 0; }
+  .hero h1 { font-size: 32px; }
+  .login-card { width: calc(100% - 32px); margin: 20px auto 32px; padding: 26px; }
+}
+@media (max-width: 380px) {
+  .g4 { grid-template-columns: 1fr; }
+  .feats { grid-template-columns: 1fr; }
+}
+/* Phone navigation: every item always visible as a tap tile */
+@media (max-width: 760px) {
+  html, body { overflow-x: hidden; }
+  #hideNav, #navToggle { display: none !important; }
+  #nav, .app.nav-hidden #nav { display: flex !important; flex-direction: column !important; gap: 16px !important; }
+  .app.nav-hidden .psec { display: block; }
+  .sec { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .sec-h, .app.nav-hidden .sec-h { display: block; grid-column: 1 / -1; padding: 0 2px; margin: 0; }
+  .nav-b, .app.nav-hidden .nav-b { flex-direction: column; justify-content: center; align-items: center; gap: 6px; width: 100%; padding: 12px 6px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); text-align: center; font-size: 12px; box-shadow: none; }
+  .nav-b .lbl, .app.nav-hidden .lbl { flex-direction: column; justify-content: center; gap: 6px; font-size: 12px; line-height: 1.2; }
+  .nav-b .lbl .ic { width: 20px; height: 20px; flex-basis: 20px; }
+  .nav-b.active { border-color: var(--gold); background: var(--gold-l); font-weight: 600; }
+  .nav-b:hover { transform: none; }
+  .psec .sec { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .psec form { display: flex; margin-top: 10px; }
+  .psec input { flex: 1; }
+}
+@media (max-width: 380px) {
+  .sec { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Phone: original sidebar look, every item visible in two columns */
+@media (max-width: 760px) {
+  .sec { grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+  .sec-h { grid-column: 1 / -1; display: block; padding: 0 10px 4px; margin-top: 4px; }
+  .nav-b { flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border-radius: 9px; background: none; border: none; font-size: 14px; text-align: left; box-shadow: none; }
+  .nav-b:hover { background: rgba(201, 161, 59, .12); transform: none; }
+  .nav-b.active { background: var(--card); border: none; box-shadow: inset 3px 0 0 var(--gold); font-weight: 600; }
+  .nav-b .lbl { flex-direction: row; justify-content: flex-start; gap: 10px; font-size: 14px; line-height: 1.4; }
+  .nav-b .lbl .ic { width: 17px; height: 17px; flex-basis: 17px; }
+  .nav-b .cnt { display: inline; font-size: 12px; }
+}
+/* Tablets (iPad and similar, 761 to 1024px wide) */
+@media (min-width: 761px) and (max-width: 1024px) {
+  .app { grid-template-columns: 210px 1fr; }
+  aside { padding: 20px 12px; gap: 18px; }
+  main { padding: 28px 28px 40px; }
+  .page-head h1 { font-size: 26px; }
+  .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g2 { grid-template-columns: 1fr; }
+  .gcard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pgrid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; }
+  .pcol { flex: 0 0 38%; scroll-snap-align: start; min-height: 0; }
+  .head-row { flex-wrap: wrap; gap: 12px; }
+  .quick .row select, .quick .row input[type="date"] { flex: 1 1 140px; }
+  .toolbar input { flex: 1 1 200px; }
+  dialog { width: min(620px, 92vw); }
+}
+/* Touch screens: larger tap targets and no iOS zoom on focus */
+@media (pointer: coarse) {
+  .icon-b { min-width: 40px; min-height: 40px; padding: 8px; }
+  .check { width: 24px; height: 24px; flex-basis: 24px; }
+  .nav-b { min-height: 44px; }
+  .btn, .ghost { min-height: 44px; }
+  .ghost.sm { min-height: 36px; }
+  input, select, textarea { font-size: 16px; }
+}
+/* Small phones (360px and below) */
+@media (max-width: 360px) {
+  main { padding: 16px 12px 32px; }
+  .page-head h1 { font-size: 20px; }
+  .page-head p { font-size: 12px; }
+  .greet-t { font-size: 18px; }
+  .greet-s { display: none; }
+  .card { padding: 14px; }
+  .card-h h2 { font-size: 14px; }
+  .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tile { padding: 12px; }
+  .tile b { font-size: 19px; }
+  .tile span { font-size: 11px; }
+  .app .head-row .who .name { max-width: 90px; }
+  .task { gap: 10px; padding: 12px; }
+  .meta { font-size: 11px; gap: 3px 8px; }
+  .acts .icon-b[title="Star"], .acts .icon-b[title="Duplicate"] { display: none; }
+  .ring { width: 70px; height: 70px; flex-basis: 70px; }
+  .ring span { width: 54px; height: 54px; font-size: 13px; }
+  .dash-head { gap: 12px; }
+  .pcol { flex-basis: 84%; }
+  .toolbar { flex-direction: column; }
+  .quick .row select, .quick .row input[type="date"] { flex: 1 1 100%; }
+  .login-card { padding: 20px; }
+  .hero { padding: 24px 16px 0; }
+  .hero h1 { font-size: 28px; }
+}
+/* Smartwatch and very small screens (260px and below) */
+@media (max-width: 260px) {
+  main { padding: 10px 8px 24px; }
+  .page-head h1 { font-size: 17px; }
+  .page-head p, .greet-s, .hero p, .feats, .eyebrow, .hero-top { display: none; }
+  .greet-t { font-size: 15px; }
+  .g4 { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tile { padding: 8px; border-radius: 10px; }
+  .tile b { font-size: 16px; }
+  .tile span { font-size: 10px; }
+  .stack { gap: 12px; }
+  .card { padding: 10px; border-radius: 10px; }
+  .card-h { margin-bottom: 8px; }
+  .quick .t { font-size: 14px; }
+  .quick .row .btn { width: 100%; }
+  .task { padding: 8px; gap: 8px; }
+  .title { font-size: 14px; }
+  .meta .pill { display: none; }
+  .acts .icon-b[title="Edit"] { display: none; }
+  .acts .icon-b { padding: 6px; }
+  .sec { grid-template-columns: 1fr 1fr; }
+  .nav-b { padding: 8px; font-size: 12px; }
+  .login { grid-template-columns: 1fr; }
+  .login-card { width: calc(100% - 16px); margin: 12px auto; padding: 16px; }
+  dialog { width: calc(100vw - 12px); }
+  dialog form { padding: 12px; gap: 10px; }
+  dialog .grid2 { grid-template-columns: 1fr; }
+  .toast { left: 6px; right: 6px; padding: 8px 10px; font-size: 12px; }
+}
+/* Money tracking */
+.tx-list { display: flex; flex-direction: column; margin-top: 14px; }
+.tx { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.tx-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tx-cat { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-date { font-size: 12px; color: var(--muted); }
+.tx-amt { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tx-amt.income { color: var(--low); }
+.tx-amt.expense { color: var(--high); }
+.bud { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.bud-top { display: flex; align-items: center; gap: 8px; }
+.bud-name { flex: 1; font-weight: 500; }
+.bud-amt { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bud-amt.over { color: var(--high); font-weight: 600; }
+/* Dark theme, priority colours, numbers without spin arrows */
+:root { --high: #d62828; --low: #2e9e4f; }
+.pri.high { color: var(--high); font-weight: 700; }
+.pri.high::before { width: 9px; height: 9px; }
+.pri.normal::before { background: var(--normal); }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+html[data-theme="dark"] { color-scheme: dark; --bg: #14120d; --side: #1b1811; --card: #211d15; --soft: #2a251b; --line: #3a3324; --text: #f3ecdc; --muted: #a39a84; --gold: #d9ad4f; --gold-d: #e8c26a; --gold-l: #3a3018; --high: #ff4d4d; --normal: #e0b84f; --low: #4cc276; }
+html[data-theme="dark"] .task:hover { background: #2a251b; }
+html[data-theme="dark"] .toast { background: #f3ecdc; color: #1d1a12; }
+html[data-theme="dark"] .toast button { color: #8f6d12; }
+html[data-theme="dark"] .login-card { box-shadow: none; }
+/* Phone and tablet: bottom tab bar replaces the sidebar. Web keeps the sidebar. */
+.tabbar { display: none; }
+@media (max-width: 1024px) {
+  aside { display: none; }
+  .app, .app.nav-hidden { grid-template-columns: 1fr; }
+  main { padding-bottom: 104px; }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--card); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -6px 20px rgba(60, 45, 10, .08); }
+  .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; border: none; color: var(--muted); font-size: 11px; padding: 6px 2px; border-radius: 10px; cursor: pointer; min-width: 0; min-height: 52px; }
+  .tab .ic { width: 22px; height: 22px; flex-basis: 22px; }
+  .tab.active { color: var(--gold-d); font-weight: 600; }
+  .tab.active .ic { stroke-width: 2.4; }
+  .sheet { position: fixed; inset: 0; z-index: 45; background: rgba(30, 24, 10, .35); display: flex; align-items: flex-end; }
+  .sheet-card { background: var(--card); width: 100%; max-height: 82vh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; margin-bottom: 8px; }
+  .sheet .sec-h { display: block; padding: 10px 2px 6px; margin: 0; }
+  .sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sheet-item { display: flex; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; color: var(--text); cursor: pointer; text-align: left; }
+  .sheet-item.active { border-color: var(--gold); background: var(--gold-l); }
+  .sheet-item .ic { width: 18px; height: 18px; flex-basis: 18px; }
+}
+</style>
+</head>
+<body>
+
+<div class="login" id="login">
+  <section class="hero">
+    <div class="hero-top"><span class="hero-logo"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="18" fill="#c9a13b"/><circle cx="12.5" cy="14" r="2.2" fill="#2e2818"/><circle cx="23.5" cy="14" r="2.2" fill="#2e2818"/><path d="M10.5 20.5q7.5 7 15 0" fill="none" stroke="#2e2818" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="hero-brand">Momentum</span></div>
+    <span class="eyebrow">Plan, focus and grow</span>
+    <h1>Organise your days <em>and your goals.</em></h1>
+    <p class="lead">Tasks, a weekly planner, goals and savings, all in one calm workspace.</p>
+    <div class="feats">
+      <div class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/></svg></span><div><h3>Smart tasks</h3><p>Lists, subtasks and reminders that keep you on track.</p></div></div>
+      <div class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24"><path d="M3 4h18v18H3z"/><path d="M3 10h18M9 22V10"/></svg></span><div><h3>Weekly planner</h3><p>See the whole week and plan each day in one view.</p></div></div>
+      <div class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg></span><div><h3>Goals</h3><p>Set targets, track progress and celebrate every win.</p></div></div>
+      <div class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12v3"/><path d="M16 13h3"/></svg></span><div><h3>Savings</h3><p>Savings targets and progress in one place.</p></div></div>
+    </div>
+  </section>
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <div class="brand">Momentum</div>
+    <h2>Welcome back</h2>
+    <p class="note">Sign in to pick up where you left off.</p>
+    <label class="field">Name <input id="lUser" maxlength="40" required autocomplete="username"></label>
+    <label class="field">Password <input id="lPass" type="password" maxlength="100" autocomplete="current-password"></label>
+    <button class="btn" type="submit">Sign in</button>
+    <p class="note">Accounts are kept on this device. Passwords are not checked yet.</p>
+  </form>
+</div>
+
+<div class="app" id="app" hidden>
+  <aside>
+    <div class="brand">Momentum</div>
+    <div class="who" id="accBtn" role="button" tabindex="0">
+      <div style="min-width:0"><div class="hi">Welcome</div><div class="name" id="who"></div></div>
+      <span class="avatar" id="avatar"></span>
+      <button class="ghost sm" id="hideNav" type="button" aria-label="Hide menu">Hide</button>
+    </div>
+    <nav id="nav" style="display:flex;flex-direction:column;gap:20px"></nav>
+    <div class="psec">
+      <div class="sec-h">Projects</div>
+      <div class="sec" id="projs"></div>
+      <form id="addProj" autocomplete="off">
+        <input id="newProj" placeholder="New project" maxlength="30" aria-label="New project">
+        <button class="ghost sm" type="submit">Add</button>
+      </form>
+    </div>
+  </aside>
+
+  <main>
+    <header class="page-head">
+      <div class="head-row"><h1 id="title"></h1><button class="ghost sm" id="navToggle" type="button"><span id="navTxt">Hide menu</span></button></div>
+      <p id="sub"></p>
+    </header>
+    <div id="view"></div>
+  </main>
+</div>
+
+<nav class="tabbar" id="tabbar" hidden></nav>
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head"><span>All pages</span><button class="ghost sm" id="sheetClose" type="button">Close</button></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+<dialog id="dlg">
+  <form id="dForm" method="dialog">
+    <h2>Edit task</h2>
+    <label class="field">Title <input id="dTitle" maxlength="200" required></label>
+    <label class="field">Notes <textarea id="dNotes" rows="3"></textarea></label>
+    <div class="grid2">
+      <label class="field">Status
+        <select id="dStatus">
+          <option value="todo">To do</option>
+          <option value="doing">In progress</option>
+          <option value="backlog">Backlog</option>
+          <option value="done">Done</option>
+        </select>
+      </label>
+      <label class="field">Priority
+        <select id="dPrio">
+          <option value="low">Low</option>
+          <option value="normal">Medium</option>
+          <option value="high">High</option>
+        </select>
+      </label>
+      <label class="field">Project <select id="dProj"></select></label>
+      <label class="field">Repeat
+        <select id="dRepeat">
+          <option value="none">None</option>
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+        </select>
+      </label>
+      <label class="field">Due date <input type="date" id="dDue"></label>
+      <label class="field">Estimate (minutes) <input type="number" id="dEst" min="0" max="1440" step="5"></label>
+      <label class="field">Remind me <input type="datetime-local" id="dRemind"></label>
+    </div>
+    <div class="field">Subtasks</div>
+    <div class="subs" id="dSubs"></div>
+    <input id="dSubIn" placeholder="Add a subtask and press Enter" maxlength="200">
+    <div class="dfoot">
+      <button class="ghost danger" type="button" id="dDel">Delete</button>
+      <div class="r">
+        <button class="ghost" type="button" id="dCancel">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" hidden>
+  <span id="toastMsg"></span>
+  <button type="button" id="toastBtn">Undo</button>
+</div>
+
+<script>
+(function () {
+  var KEY = "todo-pro-v1", OLD = "todo-items-v1";
+  var PRIO = { low: 1, normal: 2, high: 3 }, PL = { low: "Low", normal: "Medium", high: "High" };
+  var NAV = [
+    ["Tasks", [["overview", "Overview", "grid"], ["today", "Today", "sun"], ["upcoming", "Upcoming", "arrow"], ["reminders", "Reminders", "bell"], ["starred", "Starred", "star"], ["backlog", "Backlog", "archive"], ["done", "Completed", "done"]]],
+    ["Planning", [["planner", "Planner", "planner"], ["goals", "Goals", "target"]]],
+    ["Workspace", [["projects", "Projects", "folder"]]],
+    ["Money", [["finance", "Finance", "wallet"]]]
+  ];
+  var SUB = {
+    overview: "Everything in one place", 
+    today: "Due today and overdue", upcoming: "Scheduled for later", reminders: "Tasks with a reminder time",
+    starred: "Tasks you marked as important", backlog: "Parked for later", done: "Completed tasks",
+    planner: "Plan your week, one day at a time", goals: "Track what you are working towards",
+    finance: "Income, expenses, budgets and savings", projects: "Create projects and track their tasks", account: "Profile, data and sign-in"
+  };
+  var MODS = { planner: 1, goals: 1, finance: 1 };
+  var DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
+  var IC = {
+    check: ["M20 6L9 17l-5-5"], plus: ["M12 5v14", "M5 12h14"], minus: ["M5 12h14"], x: ["M18 6L6 18", "M6 6l12 12"],
+    star: ["M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2-4.5-4.4 6.2-.9z"],
+    pencil: ["M4 20h4L19 9l-4-4L4 16z"], copy: ["M9 9h11v11H9z", "M5 15V4h11"],
+    clock: ["M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", "M12 7v5l3 2"],
+    repeat: ["M17 2l4 4-4 4", "M3 11V9a4 4 0 0 1 4-4h14", "M7 22l-4-4 4-4", "M21 13v2a4 4 0 0 1-4 4H3"],
+    inbox: ["M22 12h-6l-2 3h-4l-2-3H2", "M5.5 5.5L2 12v7h20v-7l-3.5-6.5z"],
+    sun: ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M12 2v2", "M12 20v2", "M4.9 4.9l1.4 1.4", "M17.7 17.7l1.4 1.4", "M2 12h2", "M20 12h2", "M4.9 19.1l1.4-1.4", "M17.7 6.3l1.4-1.4"],
+    arrow: ["M5 12h14", "M13 6l6 6-6 6"],
+    bell: ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.9 1.9 0 0 0 3.4 0"],
+    archive: ["M3 4h18v4H3z", "M5 8v12h14V8", "M10 12h4"],
+    done: ["M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", "M8 12.5l2.5 2.5L16 9.5"],
+    planner: ["M3 3h18v18H3z", "M3 9h18", "M9 21V9"],
+    target: ["M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", "M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0z"],
+    wallet: ["M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12v3", "M16 13h3"],
+    habit: ["M12 2c2 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3 0-5 0-7z"],
+    grid: ["M3 3h7v7H3z", "M14 3h7v7h-7z", "M3 14h7v7H3z", "M14 14h7v7h-7z"],
+    panel: ["M3 4h18v16H3z", "M9 4v16"], user: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"],
+    dots: ["M5 12h.01", "M12 12h.01", "M19 12h.01"], folder: ["M3 6h7l2 2h9v11H3z"], chevL: ["M15 18l-6-6 6-6"], chevR: ["M9 18l6-6-6-6"]
+  };
+
+  var st = load();
+  var view = "overview", q = "", sortMode = "smart", weekOff = 0;
+  var editId = null, draft = null, toastT = null, lastUndo = null;
+
+  /* ---------- helpers ---------- */
+  function $(id) { return document.getElementById(id); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function fmt(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function today() { return fmt(new Date()); }
+  function dayOf(s) { var p = s.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  function addDays(s, n) { var d = dayOf(s); return fmt(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); }
+  function shortDay(s) { return dayOf(s).toLocaleDateString(undefined, { month: "short", day: "numeric" }); }
+  function dueLabel(s) {
+    var t = today();
+    if (s === t) return "Today";
+    if (s === addDays(t, 1)) return "Tomorrow";
+    return shortDay(s);
+  }
+  function fmtRemind(s) { var p = s.split("T"); return dueLabel(p[0]) + " " + (p[1] || ""); }
+  function tagsOf(s) {
+    var m = (s.match(/#[\p{L}\p{N}_-]+/gu) || []).map(function (x) { return x.slice(1).toLowerCase(); });
+    return m.filter(function (v, i) { return m.indexOf(v) === i; });
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function ic(name) {
+    var ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("class", "ic");
+    s.setAttribute("aria-hidden", "true");
+    IC[name].forEach(function (d) {
+      var p = document.createElementNS(ns, "path");
+      p.setAttribute("d", d);
+      s.appendChild(p);
+    });
+    return s;
+  }
+  function icText(name, text, cls) {
+    var s = el("span", cls || null);
+    s.appendChild(ic(name));
+    s.appendChild(document.createTextNode(" " + text));
+    return s;
+  }
+  function iconBtn(name, fn, label, cls) {
+    var b = el("button", "icon-b" + (cls ? " " + cls : ""));
+    b.type = "button"; b.title = label; b.setAttribute("aria-label", label);
+    b.appendChild(ic(name));
+    b.onclick = fn;
+    return b;
+  }
+  function fieldBtn(text, fn, cls) {
+    var b = el("button", cls || "ghost", text);
+    b.type = "button";
+    b.onclick = fn;
+    return b;
+  }
+  function inputEl(type, ph) {
+    var i = el("input"); i.type = type;
+    if (ph) i.placeholder = ph;
+    return i;
+  }
+  function bar(pct) {
+    var w = el("div", "bar"), f = el("div", "fill");
+    f.style.width = Math.min(100, Math.round(pct || 0)) + "%";
+    w.appendChild(f);
+    return w;
+  }
+  function ring(pct) {
+    var r = el("div", "ring");
+    r.style.setProperty("--p", Math.round(pct || 0));
+    r.appendChild(el("span", null, Math.round(pct || 0) + "%"));
+    return r;
+  }
+  function statTile(v, label, warn) {
+    var t = el("div", "tile" + (warn ? " warn" : ""));
+    t.appendChild(el("b", null, String(v)));
+    t.appendChild(el("span", null, label));
+    return t;
+  }
+  function grid(cls, nodes) {
+    var g = el("div", "grid " + cls);
+    nodes.forEach(function (n) { g.appendChild(n); });
+    return g;
+  }
+  function card(title, right) {
+    var c = el("div", "card"), h = el("div", "card-h");
+    h.appendChild(el("h2", null, title));
+    if (right) h.appendChild(right);
+    c.appendChild(h);
+    return c;
+  }
+  function blank(over) {
+    var base = { id: uid(), title: "", notes: "", status: "todo", priority: "normal", due: "", project: "",
+      repeat: "none", estimate: 0, remind: "", fired: false, starred: false, subtasks: [], created: Date.now(), completedAt: 0 };
+    return Object.assign(base, over || {});
+  }
+  function removeById(arr, id) { return arr.filter(function (x) { return x.id !== id; }); }
+
+  /* ---------- storage ---------- */
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.tasks)) return { tasks: s.tasks, projects: s.projects || [], goals: s.goals || [], savings: s.savings || [], habits: s.habits || [], transactions: s.transactions || [], budgets: s.budgets || [], settings: s.settings || { theme: "dark", currency: "USD" }, updated: s.updated || 0 };
+    } catch (e) {}
+    var tasks = [];
+    try {
+      tasks = (JSON.parse(localStorage.getItem(OLD)) || []).map(function (o) {
+        return blank({
+          title: String(o.text || ""), status: o.done ? "done" : "todo",
+          priority: PRIO[o.priority] ? o.priority : "normal",
+          due: /^\d{4}-\d{2}-\d{2}$/.test(o.due || "") ? o.due : "",
+          created: typeof o.created === "number" ? o.created : Date.now()
+        });
+      });
+    } catch (e) {}
+    return { tasks: tasks, projects: [], goals: [], savings: [], habits: [], transactions: [], budgets: [], settings: { theme: "dark", currency: "USD" }, updated: 0 };
+  }
+  function save() {
+    st.updated = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+    pushRemote();
+  }
+  function find(id) { for (var i = 0; i < st.tasks.length; i++) if (st.tasks[i].id === id) return st.tasks[i]; return null; }
+  function projects() {
+    var set = st.projects.slice();
+    st.tasks.forEach(function (t) { if (t.project && set.indexOf(t.project) < 0) set.push(t.project); });
+    return set.sort();
+  }
+
+  /* ---------- task logic ---------- */
+  function inView(t, v) {
+    var open = t.status !== "done", t0 = today();
+    if (v.indexOf("p:") === 0) return open && t.project === v.slice(2);
+    if (v === "inbox") return open && t.status !== "backlog";
+    if (v === "today") return open && t.status !== "backlog" && !!t.due && t.due <= t0;
+    if (v === "upcoming") return open && t.status !== "backlog" && (!t.due || t.due > t0);
+    if (v === "reminders") return open && !!t.remind;
+    if (v === "starred") return open && !!t.starred;
+    if (v === "backlog") return t.status === "backlog";
+    if (v === "done") return t.status === "done";
+    return false;
+  }
+  function visible(t) {
+    if (!inView(t, view)) return false;
+    if (!q) return true;
+    return t.title.toLowerCase().indexOf(q) > -1 || t.notes.toLowerCase().indexOf(q) > -1;
+  }
+  function cmp(a, b) {
+    var t0 = today();
+    if (sortMode === "due") {
+      if (a.due && b.due) return a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
+      if (a.due) return -1;
+      if (b.due) return 1;
+      return 0;
+    }
+    if (sortMode === "priority") return PRIO[b.priority] - PRIO[a.priority];
+    if (sortMode === "created") return b.created - a.created;
+    var ao = !!a.due && a.due < t0, bo = !!b.due && b.due < t0;
+    if (ao !== bo) return ao ? -1 : 1;
+    if (PRIO[a.priority] !== PRIO[b.priority]) return PRIO[b.priority] - PRIO[a.priority];
+    if (a.due !== b.due) return a.due ? (b.due ? (a.due < b.due ? -1 : 1) : -1) : 1;
+    return b.created - a.created;
+  }
+  function toggle(id) {
+    var t = find(id);
+    if (!t) return;
+    if (t.status !== "done") {
+      t.status = "done";
+      t.completedAt = Date.now();
+      if (t.repeat !== "none") {
+        st.tasks.push(blank({
+          title: t.title, notes: t.notes, priority: t.priority, project: t.project, repeat: t.repeat,
+          estimate: t.estimate, due: addDays(t.due || today(), t.repeat === "daily" ? 1 : 7),
+          subtasks: t.subtasks.map(function (s) { return { id: uid(), text: s.text, done: false }; })
+        }));
+        showToast("Completed. Next occurrence scheduled.");
+      }
+    } else {
+      t.status = "todo";
+      t.completedAt = 0;
+    }
+    save(); render();
+  }
+  function duplicate(t) {
+    var c = blank(JSON.parse(JSON.stringify(t)));
+    c.id = uid(); c.created = Date.now(); c.completedAt = 0; c.fired = false;
+    if (c.status === "done") c.status = "todo";
+    st.tasks.unshift(c);
+    save(); render();
+    showToast("Task duplicated");
+  }
+  function removeTask(id) {
+    var idx = -1;
+    for (var i = 0; i < st.tasks.length; i++) if (st.tasks[i].id === id) { idx = i; break; }
+    if (idx < 0) return;
+    var removed = st.tasks.splice(idx, 1)[0];
+    save(); render();
+    showToast("Task deleted", function () {
+      st.tasks.splice(Math.min(idx, st.tasks.length), 0, removed);
+      save(); render();
+    });
+  }
+  function showToast(msg, undoFn, label) {
+    $("toastMsg").textContent = msg;
+    $("toastBtn").textContent = label || "Undo";
+    $("toastBtn").hidden = !undoFn;
+    lastUndo = undoFn || null;
+    $("toast").hidden = false;
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { $("toast").hidden = true; }, 5000);
+  }
+  $("toastBtn").onclick = function () {
+    var fn = lastUndo;
+    $("toast").hidden = true;
+    if (fn) fn();
+  };
+
+  /* ---------- reminders ---------- */
+  function snooze(id) {
+    var t = find(id);
+    if (!t) return;
+    var d = new Date(Date.now() + 10 * 60000);
+    t.remind = fmt(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    t.fired = false;
+    save(); render();
+    showToast("Snoozed for 10 minutes");
+  }
+  function deviceNotify(t) {
+    try {
+      if ("Notification" in window && Notification.permission === "granted") {
+        var n = new Notification("Momentum reminder", { body: t.title, tag: t.id, requireInteraction: true, renotify: true });
+        n.onclick = function () { window.focus(); openEdit(t.id); n.close(); };
+      }
+    } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+  }
+  function enableAlerts() {
+    if (!("Notification" in window)) { showToast("This browser does not support notifications."); return; }
+    Notification.requestPermission().then(function (p) {
+      showToast(p === "granted" ? "Device notifications are on" : "Notifications are blocked in your browser settings.");
+      render();
+    });
+  }
+  function checkReminders() {
+    var now = new Date(), key = fmt(now) + "T" + pad(now.getHours()) + ":" + pad(now.getMinutes());
+    st.tasks.forEach(function (t) {
+      if (t.status === "done" || !t.remind || t.remind > key) return;
+      if (t.lastNotified && Date.now() - t.lastNotified < 600000) return;
+      t.lastNotified = Date.now();
+      t.fired = true;
+      save();
+      deviceNotify(t);
+      showToast(t.title, function () { snooze(t.id); }, "Snooze 10m");
+    });
+  }
+
+  /* ---------- shared components ---------- */
+  function fillProjectSelect(sel, value) {
+    sel.replaceChildren();
+    var none = el("option", null, "No project"); none.value = ""; sel.appendChild(none);
+    var names = projects();
+    if (value && names.indexOf(value) < 0) names.push(value);
+    names.forEach(function (p) { var o = el("option", null, p); o.value = p; sel.appendChild(o); });
+    sel.value = value || "";
+  }
+  function quickAdd() {
+    var f = el("form", "card quick");
+    var ti = inputEl("text", "Add a task, use #tags to label it");
+    ti.className = "t"; ti.maxLength = 200; ti.setAttribute("aria-label", "Task title");
+    var r = el("div", "row sep");
+    var pj = el("select"); pj.setAttribute("aria-label", "Project");
+    fillProjectSelect(pj, view.indexOf("p:") === 0 ? view.slice(2) : "");
+    var pr = el("select"); pr.setAttribute("aria-label", "Priority");
+    [["low", "Low"], ["normal", "Medium"], ["high", "High"]].forEach(function (p) {
+      var o = el("option", null, p[1]); o.value = p[0]; if (p[0] === "normal") o.selected = true; pr.appendChild(o);
+    });
+    var rp = el("select"); rp.setAttribute("aria-label", "Repeat");
+    [["none", "No repeat"], ["daily", "Daily"], ["weekly", "Weekly"]].forEach(function (p) {
+      var o = el("option", null, p[1]); o.value = p[0]; rp.appendChild(o);
+    });
+    var du = inputEl("date", ""); du.setAttribute("aria-label", "Due date");
+    var bk = el("label"), cb = inputEl("checkbox", "");
+    cb.type = "checkbox";
+    bk.appendChild(cb);
+    bk.appendChild(document.createTextNode("Backlog"));
+    var sp = el("span", "sp");
+    var go = el("button", "btn", "Add task"); go.type = "submit";
+    r.append(pj, pr, rp, du, bk, sp, go);
+    f.append(ti, r);
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var raw = ti.value.trim();
+      if (!raw) return;
+      var due = du.value || (view === "today" ? today() : "");
+      var backlog = cb.checked || view === "backlog";
+      st.tasks.unshift(blank({ title: raw, project: pj.value, priority: pr.value, repeat: rp.value, due: due, status: backlog ? "backlog" : "todo" }));
+      save(); render();
+    });
+    return f;
+  }
+  function taskRow(t) {
+    var r = el("div", "task" + (t.status === "done" ? " done" : ""));
+    var chk = el("button", "check");
+    chk.type = "button";
+    chk.setAttribute("aria-label", t.status === "done" ? "Mark as not done" : "Complete task");
+    chk.onclick = function () { toggle(t.id); };
+    var main = el("div", "main");
+    var ttl = el("div", "title", t.title);
+    ttl.onclick = function () { openEdit(t.id); };
+    main.appendChild(ttl);
+    var meta = el("div", "meta");
+    meta.appendChild(el("span", "pri " + t.priority, PL[t.priority]));
+    if (t.due) {
+      var o = t.status !== "done" && t.due < today();
+      meta.appendChild(el("span", o ? "over" : null, (o ? "Overdue · " : "") + dueLabel(t.due)));
+    }
+    if (t.status === "doing") meta.appendChild(el("span", "inprog", "In progress"));
+    if (t.status === "backlog") meta.appendChild(el("span", "pill", "Backlog"));
+    if (t.project) meta.appendChild(el("span", "pill", t.project));
+    if (t.remind) meta.appendChild(icText("clock", fmtRemind(t.remind)));
+    if (t.repeat !== "none") meta.appendChild(icText("repeat", t.repeat));
+    if (t.estimate) meta.appendChild(el("span", null, t.estimate + " min"));
+    if (t.subtasks.length) meta.appendChild(icText("check", t.subtasks.filter(function (s) { return s.done; }).length + "/" + t.subtasks.length));
+    main.appendChild(meta);
+    var acts = el("div", "acts");
+    if (t.status !== "done") {
+      acts.appendChild(iconBtn(t.status === "backlog" ? "sun" : "archive", function () {
+        if (t.status === "backlog") { t.status = "todo"; if (!t.due) t.due = today(); }
+        else t.status = "backlog";
+        save(); render();
+      }, t.status === "backlog" ? "Move to today" : "Move to backlog"));
+    }
+    acts.appendChild(iconBtn("star", function () { t.starred = !t.starred; save(); render(); }, "Star", t.starred ? "on" : ""));
+    acts.appendChild(iconBtn("copy", function () { duplicate(t); }, "Duplicate"));
+    acts.appendChild(iconBtn("pencil", function () { openEdit(t.id); }, "Edit"));
+    acts.appendChild(iconBtn("x", function () { removeTask(t.id); }, "Delete", "del"));
+    r.append(chk, main, acts);
+    return r;
+  }
+
+  /* ---------- task pages ---------- */
+  function fillList(box) {
+    var items = st.tasks.filter(visible).sort(cmp);
+    box.replaceChildren();
+    if (!items.length) {
+      box.appendChild(el("div", "empty", st.tasks.length ? "Nothing here." : "No tasks yet. Add one above to get started."));
+      return;
+    }
+    items.forEach(function (t) { box.appendChild(taskRow(t)); });
+  }
+  function renderTasks() {
+    var wrap = el("div", "stack");
+    wrap.appendChild(quickAdd());
+    var bar = el("div", "toolbar");
+    var s = inputEl("search", "Search tasks   ( / )");
+    s.value = q; s.setAttribute("aria-label", "Search tasks");
+    var sel = el("select"); sel.setAttribute("aria-label", "Sort tasks");
+    [["smart", "Smart sort"], ["due", "Due date"], ["priority", "Priority"], ["created", "Newest"]].forEach(function (p) {
+      var o = el("option", null, p[1]); o.value = p[0]; if (p[0] === sortMode) o.selected = true; sel.appendChild(o);
+    });
+    var box = el("div", "list");
+    s.oninput = function () { q = s.value.trim().toLowerCase(); fillList(box); };
+    sel.onchange = function () { sortMode = sel.value; fillList(box); };
+    bar.append(s, sel);
+    wrap.append(bar, box);
+    fillList(box);
+    return wrap;
+  }
+  function modCard(v, label, value, note, pct) {
+    var b = el("button", "mod-card");
+    b.type = "button";
+    b.appendChild(el("span", "k", label));
+    b.appendChild(el("b", null, value));
+    b.appendChild(bar(pct));
+    b.appendChild(el("small", null, note));
+    b.onclick = function () { view = v; render(); };
+    return b;
+  }
+  function modulesOverview() {
+    var now = new Date(), dow = (now.getDay() + 6) % 7;
+    var s = addDays(today(), -dow), e = addDays(s, 6);
+    var week = st.tasks.filter(function (t) { return t.due && t.due >= s && t.due <= e; });
+    var weekDone = week.filter(function (t) { return t.status === "done"; }).length;
+    var gDone = st.goals.filter(function (g) { return g.current >= g.target; }).length;
+    var gAvg = st.goals.length ? st.goals.reduce(function (a, g) { return a + Math.min(100, g.current / g.target * 100); }, 0) / st.goals.length : 0;
+    var saved = st.savings.reduce(function (a, g) { return a + g.saved; }, 0);
+    var target = st.savings.reduce(function (a, g) { return a + g.target; }, 0);
+    var hDone = st.habits.filter(function (h) { return h.dates.indexOf(today()) > -1; }).length;
+    var best = st.habits.reduce(function (a, h) { return Math.max(a, streak(h)); }, 0);
+    return grid("g4", [
+      modCard("planner", "Planner", weekDone + " of " + week.length + " done", "Tasks due this week", week.length ? weekDone / week.length * 100 : 0),
+      modCard("goals", "Goals", st.goals.length ? gDone + " of " + st.goals.length + " achieved" : "No goals yet", st.goals.length ? "Average progress " + Math.round(gAvg) + "%" : "Add a goal to track progress", gAvg),
+      modCard("finance", "Finance", money(saved) + " saved", target ? "Of " + money(target) + " in total targets" : "No savings goals yet", target ? saved / target * 100 : 0)
+    ]);
+  }
+  function currentUser() {
+    try { return localStorage.getItem("todo-user") || "Guest"; } catch (e) { return "Guest"; }
+  }
+  function initials(n) {
+    return n.split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase() || "?";
+  }
+  function accRow(title, desc, control) {
+    var r = el("div", "acct-row"), t = el("div");
+    t.appendChild(el("b", null, title));
+    t.appendChild(el("p", null, desc));
+    r.append(t, control);
+    return r;
+  }
+  function renderAccount() {
+    var name = currentUser(), wrap = el("div", "stack");
+    var prof = card("Profile"), row = el("div", "acct"), form = el("div", "acct-form"), inp = inputEl("text", "Display name");
+    inp.value = name; inp.maxLength = 40; inp.setAttribute("aria-label", "Display name");
+    form.append(inp, fieldBtn("Save name", function () {
+      var v = inp.value.trim();
+      if (!v) return;
+      try { localStorage.setItem("todo-user", v); } catch (e) {}
+      render();
+      showToast("Name updated");
+    }, "btn"));
+    row.append(el("span", "avatar big", initials(name)), form);
+    prof.appendChild(row);
+    wrap.appendChild(prof);
+    wrap.appendChild(grid("g4", [statTile(st.tasks.length, "Tasks"), statTile(st.goals.length, "Goals"), statTile(st.savings.length, "Savings goals")]));
+    var sess = card("Session and data");
+    sess.appendChild(accRow("Sign out", "Return to the sign-in screen. Your data stays on this device.", fieldBtn("Sign out", function () { signOut(); }, "ghost")));
+    var rb = fieldBtn("Delete all data", function () {
+      if (rb.dataset.armed !== "1") { rb.dataset.armed = "1"; rb.textContent = "Click again to confirm"; return; }
+      st = { tasks: [], projects: [], goals: [], savings: [], habits: [], transactions: [], budgets: [], settings: st.settings, updated: 0 };
+      save(); view = "overview"; render();
+      showToast("All data deleted");
+    }, "ghost danger");
+    sess.appendChild(accRow("Delete all data", "Removes every task, goal, savings target and habit on this device.", rb));
+    var nt = card("Reminders and offline");
+    var perm = ("Notification" in window) ? Notification.permission : "unsupported";
+    var status = perm === "granted" ? "On. Reminders appear as device notifications and repeat every 10 minutes until the task is done." : perm === "denied" ? "Blocked in your browser settings. Allow notifications for this site to receive them." : perm === "unsupported" ? "Not supported in this browser." : "Off. Turn this on to get device notifications for reminders.";
+    nt.appendChild(accRow("Device notifications", status, perm === "default" ? fieldBtn("Turn on", enableAlerts, "btn") : el("span", "pill", perm === "granted" ? "On" : "Off")));
+    nt.appendChild(accRow("Offline", "Your tasks and reminders are saved on this device. Reminders fire while Momentum is open in a browser tab.", el("span", "pill", navigator.onLine ? "Online" : "Offline")));
+    var pref = card("Preferences"), themeSel = el("select"), curSel = el("select");
+    [["dark", "Dark"], ["light", "Light"]].forEach(function (p) { var o = el("option", null, p[1]); o.value = p[0]; if (st.settings.theme === p[0]) o.selected = true; themeSel.appendChild(o); });
+    currencyList().forEach(function (c) { var o = el("option", null, c.label); o.value = c.code; if (c.code === st.settings.currency) o.selected = true; curSel.appendChild(o); });
+    themeSel.onchange = function () { st.settings.theme = themeSel.value; save(); render(); };
+    curSel.onchange = function () { st.settings.currency = curSel.value; save(); render(); };
+    pref.appendChild(accRow("Theme", "Dark is the default. Your choice applies on every device you sign in on.", themeSel));
+    pref.appendChild(accRow("Currency", "Used for every amount in the app, including Naira (NGN).", curSel));
+    wrap.appendChild(pref);
+    wrap.appendChild(nt);
+    wrap.appendChild(sess);
+    return wrap;
+  }
+
+  function greeting() {
+    var h = new Date().getHours();
+    var part = h < 12 ? ["Good morning", "🌅"] : h < 17 ? ["Good afternoon", "☀️"] : ["Good evening", "🌙"];
+    var g = el("div", "greet");
+    g.appendChild(el("h2", "greet-t", part[0] + ", " + currentUser() + " " + part[1]));
+    g.appendChild(el("p", "greet-s", "Here is your day at a glance."));
+    return g;
+  }
+
+  var CUR_CODES = ["USD", "EUR", "GBP", "NGN", "GHS", "KES", "ZAR", "XOF", "XAF", "EGP", "MAD", "AED", "SAR", "QAR", "ILS", "TRY", "INR", "PKR", "BDT", "CNY", "JPY", "KRW", "HKD", "SGD", "THB", "MYR", "IDR", "PHP", "VND", "AUD", "NZD", "CAD", "BRL", "MXN", "ARS", "CLP", "COP", "CHF", "SEK", "NOK", "DKK", "PLN", "RUB"];
+  function currencyList() {
+    var codes = (Intl.supportedValuesOf && Intl.supportedValuesOf("currency")) || CUR_CODES;
+    var dn = null;
+    try { dn = new Intl.DisplayNames(undefined, { type: "currency" }); } catch (e) {}
+    return codes.map(function (c) { return { code: c, label: c + " - " + (dn ? dn.of(c) : c) }; });
+  }
+  function periodKey(p) { return p === "year" ? today().slice(0, 4) : today().slice(0, 7); }
+  function renderProjects() {
+    var wrap = el("div", "stack");
+    var f = card("New project"), row = el("div", "row"), n = inputEl("text", "Project name");
+    n.maxLength = 30;
+    row.append(n, fieldBtn("Create project", function () {
+      var v = n.value.trim();
+      if (!v) return;
+      if (st.projects.indexOf(v) < 0) st.projects.push(v);
+      save(); view = "p:" + v; render();
+    }, "btn"));
+    f.appendChild(row);
+    wrap.appendChild(f);
+    var names = projects();
+    if (!names.length) wrap.appendChild(el("div", "empty", "No projects yet. Create one above."));
+    var g = el("div", "gcard-grid");
+    names.forEach(function (p) {
+      var all = st.tasks.filter(function (t) { return t.project === p; });
+      var dn = all.filter(function (t) { return t.status === "done"; }).length;
+      var c = el("div", "gcard"), tx = el("div", "gtext"), act = el("div", "acts");
+      tx.appendChild(el("span", "n", p));
+      tx.appendChild(el("span", "m", (all.length - dn) + " open · " + dn + " done"));
+      tx.appendChild(bar(all.length ? dn / all.length * 100 : 0));
+      act.appendChild(fieldBtn("Open", function () { view = "p:" + p; render(); }, "ghost sm"));
+      var del = fieldBtn("Delete", function () {
+        if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Confirm delete"; return; }
+        st.projects = st.projects.filter(function (x) { return x !== p; });
+        st.tasks = st.tasks.filter(function (t) { return t.project !== p; });
+        save(); view = "projects"; render();
+        showToast("Project and its tasks deleted");
+      }, "ghost sm danger");
+      act.appendChild(del);
+      tx.appendChild(act);
+      c.appendChild(tx);
+      g.appendChild(c);
+    });
+    wrap.appendChild(g);
+    return wrap;
+  }
+
+  var remote = null, pushT = null;
+  function pushRemote() {
+    if (!remote) return;
+    clearTimeout(pushT);
+    pushT = setTimeout(function () {
+      remote.set(JSON.parse(JSON.stringify(st))).catch(function () {});
+    }, 800);
+  }
+  function normalize(d) {
+    return Object.assign({ tasks: [], projects: [], goals: [], savings: [], habits: [], transactions: [], budgets: [], settings: { theme: "dark", currency: "USD" }, updated: 0 }, d);
+  }
+  function startSync() {
+    if (!window.claude || !window.claude.use) return;
+    Promise.all([window.claude.use("db"), window.claude.use("user")]).then(function (r) {
+      var db = r[0], user = r[1];
+      if (!db || !user) return null;
+      return user.id().then(function (uid) {
+        remote = db.doc("data/users/" + uid + "/state");
+        remote.onSnapshot(function (snap) {
+          if (snap.metadata && snap.metadata.hasPendingWrites) return;
+          var d = snap.exists ? snap.data() : null;
+          if (!d) { pushRemote(); return; }
+          if ((d.updated || 0) > (st.updated || 0)) {
+            st = normalize(d);
+            try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+            render();
+          } else if ((st.updated || 0) > (d.updated || 0)) {
+            pushRemote();
+          }
+        }, function () {});
+      });
+    }).catch(function () {});
+  }
+
+  function go(v) {
+    view = v;
+    closeSheet();
+    render();
+    window.scrollTo({ top: 0 });
+  }
+  function closeSheet() { $("sheet").hidden = true; }
+  function renderTabbar() {
+    var bar = $("tabbar");
+    bar.replaceChildren();
+    var tabs = [["overview", "Home", "grid"], ["today", "Today", "sun"], ["planner", "Planner", "planner"], ["goals", "Goals", "target"], ["finance", "Finance", "wallet"]];
+    var isTab = tabs.some(function (t) { return t[0] === view; });
+    tabs.forEach(function (t) {
+      var b = el("button", "tab" + (view === t[0] ? " active" : ""));
+      b.type = "button";
+      b.appendChild(ic(t[2]));
+      b.appendChild(el("span", null, t[1]));
+      b.onclick = function () { go(t[0]); };
+      bar.appendChild(b);
+    });
+    var more = el("button", "tab" + (isTab ? "" : " active"));
+    more.type = "button";
+    more.appendChild(ic("dots"));
+    more.appendChild(el("span", null, "More"));
+    more.onclick = openSheet;
+    bar.appendChild(more);
+  }
+  function openSheet() {
+    var body = $("sheetBody");
+    body.replaceChildren();
+    NAV.forEach(function (g) {
+      body.appendChild(el("div", "sec-h", g[0]));
+      var grid2 = el("div", "sheet-grid");
+      g[1].forEach(function (it) {
+        var b = el("button", "sheet-item" + (view === it[0] ? " active" : ""));
+        b.type = "button";
+        b.appendChild(ic(it[2]));
+        b.appendChild(el("span", null, it[1]));
+        b.onclick = function () { go(it[0]); };
+        grid2.appendChild(b);
+      });
+      body.appendChild(grid2);
+    });
+    body.appendChild(el("div", "sec-h", "Projects"));
+    var pg = el("div", "sheet-grid");
+    projects().forEach(function (p) {
+      var b = el("button", "sheet-item" + (view === "p:" + p ? " active" : ""));
+      b.type = "button";
+      b.appendChild(ic("folder"));
+      b.appendChild(el("span", null, p));
+      b.onclick = function () { go("p:" + p); };
+      pg.appendChild(b);
+    });
+    body.appendChild(pg);
+    $("sheet").hidden = false;
+  }
+
+  function suggestionsList() {
+    var t0 = today(), open = st.tasks.filter(function (t) { return t.status !== "done"; });
+    var list = [
+      { id: "health-project", text: "Create a Health project to group workouts and appointments.", label: "Create project", run: function () {
+        if (st.projects.indexOf("Health") < 0) st.projects.push("Health");
+        view = "p:Health";
+      } },
+      { id: "reading-goal", text: "Set a yearly goal to read 12 books.", label: "Add goal", run: function () {
+        st.goals.unshift({ id: uid(), name: "Read books", target: 12, current: 0, unit: "books", deadline: "", period: "year", key: periodKey("year") });
+        view = "goals";
+      } },
+      { id: "food-budget", text: "Track food spending with a monthly budget.", label: "Open finance", run: function () { view = "finance"; } }
+    ];
+    var overdue = open.filter(function (t) { return t.due && t.due < t0 && !t.remind; });
+    if (overdue.length) list.push({ id: "remind-overdue", text: "Set a 9:00 reminder for " + overdue.length + " overdue task" + (overdue.length > 1 ? "s" : "") + ".", label: "Set reminders", run: function () {
+      overdue.forEach(function (t) { t.remind = t0 + "T09:00"; t.fired = false; });
+    } });
+    if (open.length && !open.some(function (t) { return t.starred; })) list.push({ id: "star-top", text: "Star your three most important open tasks.", label: "Star them", run: function () {
+      open.slice().sort(cmp).slice(0, 3).forEach(function (t) { t.starred = true; });
+    } });
+    if ("Notification" in window && Notification.permission === "default") list.push({ id: "alerts", text: "Turn on device notifications so reminders reach you.", label: "Turn on", run: function () { enableAlerts(); } });
+    var dismissed = st.dismissed || [];
+    return list.filter(function (s) { return dismissed.indexOf(s.id) < 0; });
+  }
+  function suggestionsCard() {
+    var c = card("Ideas for you");
+    c.appendChild(el("p", "mdesc", "Suggestions only. Add the ones you like, or skip them."));
+    var list = suggestionsList().slice(0, 3);
+    if (!list.length) c.appendChild(el("div", "empty", "No new ideas right now."));
+    list.forEach(function (s) {
+      var r = el("div", "mini"), acts = el("div", "acts");
+      r.appendChild(el("p", "mini-t", s.text));
+      acts.appendChild(fieldBtn(s.label, function () {
+        s.run();
+        st.dismissed = (st.dismissed || []).concat([s.id]);
+        save(); render();
+      }, "btn"));
+      acts.appendChild(fieldBtn("Not now", function () {
+        st.dismissed = (st.dismissed || []).concat([s.id]);
+        save(); render();
+      }, "ghost sm"));
+      r.appendChild(acts);
+      c.appendChild(r);
+    });
+    return c;
+  }
+
+  function renderOverview() {
+    var t0 = today(), open = st.tasks.filter(function (t) { return t.status !== "done"; });
+    var dueToday = open.filter(function (t) { return t.due === t0; }).length;
+    var overdue = open.filter(function (t) { return t.due && t.due < t0; }).length;
+    var doneToday = st.tasks.filter(function (t) { return t.status === "done" && t.completedAt && fmt(new Date(t.completedAt)) === t0; }).length;
+    var wrap = el("div", "stack");
+    wrap.appendChild(greeting());
+    wrap.appendChild(grid("g4", [statTile(open.length, "Open tasks"), statTile(dueToday, "Due today"), statTile(overdue, "Overdue", overdue > 0), statTile(doneToday, "Done today")]));
+    wrap.appendChild(modulesOverview());
+    
+    wrap.appendChild(quickAdd());
+    var main = grid("g2", []);
+    var focus = open.filter(function (t) { return t.due && t.due <= t0; }).sort(cmp).slice(0, 8);
+    var fc = card("Focus today");
+    if (!focus.length) fc.appendChild(el("div", "empty", "Nothing due today."));
+    else {
+      var l = el("div", "list plain");
+      focus.forEach(function (t) { l.appendChild(taskRow(t)); });
+      fc.appendChild(l);
+    }
+    var side = el("div", "stack");
+    var rc = card("Upcoming reminders");
+    var rem = open.filter(function (t) { return t.remind; }).sort(function (a, b) { return a.remind < b.remind ? -1 : 1; }).slice(0, 5);
+    if (!rem.length) rc.appendChild(el("div", "empty", "No reminders set."));
+    rem.forEach(function (t) {
+      var r = el("div", "mini");
+      r.appendChild(el("span", "mini-t", t.title));
+      r.appendChild(icText("clock", fmtRemind(t.remind), "mini-m"));
+      rc.appendChild(r);
+    });
+    var pc = card("Projects");
+    if (!projects().length) pc.appendChild(el("div", "empty", "No projects yet. Add one from the sidebar."));
+    projects().forEach(function (p) {
+      var all = st.tasks.filter(function (t) { return t.project === p; });
+      var dn = all.filter(function (t) { return t.status === "done"; }).length;
+      var r = el("div", "mini"), top = el("div", "mini-top");
+      top.append(el("span", "mini-t", p), el("span", "cnt", dn + " of " + all.length));
+      r.append(top, bar(all.length ? dn / all.length * 100 : 0));
+      pc.appendChild(r);
+    });
+    side.append(rc, pc);
+    main.append(fc, side);
+    wrap.appendChild(main);
+    return wrap;
+  }
+
+  /* ---------- planner ---------- */
+  function dashPlanner() {
+    var now = new Date(), dow = (now.getDay() + 6) % 7;
+    var start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow + weekOff * 7);
+    var startS = fmt(start), endS = addDays(startS, 6), t0 = today();
+    var open = st.tasks.filter(function (t) { return t.status !== "done"; });
+    var inWeek = function (d) { return d >= startS && d <= endS; };
+    var scheduled = open.filter(function (t) { return t.due && inWeek(t.due); }).length;
+    var doneWk = st.tasks.filter(function (t) { return t.status === "done" && t.completedAt && inWeek(fmt(new Date(t.completedAt))); }).length;
+    var overdue = open.filter(function (t) { return t.due && t.due < t0; }).length;
+    var busy = {};
+    open.forEach(function (t) { if (t.due) busy[t.due] = true; });
+    var free = 0;
+    for (var i = 0; i < 7; i++) if (!busy[addDays(startS, i)]) free++;
+
+    var wrap = el("div", "stack");
+    wrap.appendChild(grid("g4", [statTile(scheduled, "Scheduled"), statTile(doneWk, "Done this week"), statTile(overdue, "Overdue", overdue > 0), statTile(free, "Free days")]));
+    var nav = el("div", "week-nav");
+    nav.appendChild(iconBtn("chevL", function () { weekOff--; render(); }, "Previous week"));
+    nav.appendChild(el("span", "range", shortDay(startS) + " – " + shortDay(endS)));
+    nav.appendChild(iconBtn("chevR", function () { weekOff++; render(); }, "Next week"));
+    nav.appendChild(fieldBtn("This week", function () { weekOff = 0; render(); }));
+    wrap.appendChild(nav);
+    var board = el("div", "pgrid");
+    DAYS.forEach(function (name, i) {
+      var ds = addDays(startS, i);
+      var col = el("div", "pcol" + (ds === t0 ? " today" : ""));
+      var hd = el("div", "phd");
+      hd.append(el("span", "dn", name), el("span", "dd", shortDay(ds)));
+      col.appendChild(hd);
+      open.filter(function (t) { return t.due === ds; }).sort(cmp).forEach(function (t) {
+        var it = el("div", "pitem"), top = el("div", "ptop");
+        top.appendChild(iconBtn("check", function () { toggle(t.id); }, "Complete"));
+        var tt = el("span", "ptitle", t.title);
+        tt.onclick = function () { openEdit(t.id); };
+        top.appendChild(tt);
+        it.appendChild(top);
+        if (t.remind) it.appendChild(icText("clock", t.remind.split("T")[1] || "", "pmeta"));
+        col.appendChild(it);
+      });
+      var add = inputEl("text", "Add task");
+      add.className = "padd";
+      add.setAttribute("aria-label", "Add task on " + name);
+      add.onkeydown = function (e) {
+        if (e.key !== "Enter") return;
+        var v = add.value.trim();
+        if (!v) return;
+        st.tasks.unshift(blank({ title: v, due: ds, status: "todo" }));
+        save(); render();
+      };
+      col.appendChild(add);
+      board.appendChild(col);
+    });
+    wrap.appendChild(board);
+    return wrap;
+  }
+
+  /* ---------- goals ---------- */
+  function dashGoals() {
+    st.goals.forEach(function (g) {
+      var k = periodKey(g.period || "month");
+      if (g.key !== k) { g.key = k; g.current = 0; g.period = g.period || "month"; }
+    });
+    var done = st.goals.filter(function (g) { return g.current >= g.target; }).length;
+    var avg = st.goals.length ? st.goals.reduce(function (a, g) { return a + Math.min(100, g.current / g.target * 100); }, 0) / st.goals.length : 0;
+    var wrap = el("div", "stack");
+    wrap.appendChild(grid("g4", [statTile(st.goals.length, "Goals"), statTile(done, "Achieved"), statTile(st.goals.length - done, "In progress")]));
+    var head = card("Overall progress");
+    var hr = el("div", "dash-head");
+    hr.append(ring(avg), el("p", null, "Average progress across all of your goals."));
+    head.appendChild(hr);
+    wrap.appendChild(head);
+
+    var form = card("New goal");
+    var n = inputEl("text", "Goal name"), tg = inputEl("number", "Target"), un = inputEl("text", "Unit, e.g. books"), dl = inputEl("date", "");
+    var per = el("select");
+    [["month", "Monthly"], ["year", "Yearly"]].forEach(function (p) { var o = el("option", null, p[1]); o.value = p[0]; per.appendChild(o); });
+    var r = el("div", "row");
+    r.append(n, tg, un, per, dl, fieldBtn("Add goal", function () {
+      var name = n.value.trim();
+      if (!name) return;
+      st.goals.unshift({ id: uid(), name: name, target: Math.max(1, +tg.value || 1), current: 0, unit: un.value.trim(), deadline: dl.value, period: per.value, key: periodKey(per.value) });
+      save(); render();
+    }, "btn"));
+    form.appendChild(r);
+    wrap.appendChild(form);
+
+    if (!st.goals.length) wrap.appendChild(el("div", "empty", "No goals yet. Add your first goal above."));
+    var cards = el("div", "gcard-grid");
+    st.goals.forEach(function (g) {
+      var c = el("div", "gcard"), tx = el("div", "gtext"), act = el("div", "acts");
+      c.appendChild(ring(g.current / g.target * 100));
+      tx.appendChild(el("span", "n", g.name));
+      tx.appendChild(el("span", "m", (g.period === "year" ? "Yearly" : "Monthly") + " · " + g.current + " of " + g.target + (g.unit ? " " + g.unit : "") + (g.deadline ? " · by " + shortDay(g.deadline) : "")));
+      act.appendChild(iconBtn("minus", function () { g.current = Math.max(0, g.current - 1); save(); render(); }, "Decrease"));
+      act.appendChild(iconBtn("plus", function () { g.current += 1; save(); render(); }, "Increase"));
+      act.appendChild(iconBtn("x", function () { st.goals = removeById(st.goals, g.id); save(); render(); }, "Delete goal", "del"));
+      tx.appendChild(act);
+      c.appendChild(tx);
+      cards.appendChild(c);
+    });
+    wrap.appendChild(cards);
+    return wrap;
+  }
+
+  /* ---------- finance ---------- */
+  /* ---------- money tracking ---------- */
+  var CATS_OUT = ["Food", "Transport", "Bills", "Shopping", "Health", "Fun", "Other"];
+  var CATS_IN = ["Salary", "Freelance", "Gift", "Other"];
+  function money(n) {
+    var cur = (st.settings && st.settings.currency) || "USD";
+    try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).format(n); }
+    catch (e) { return (Math.round(n * 100) / 100).toFixed(2); }
+  }
+  function monthSum(type, cat) {
+    var m = today().slice(0, 7);
+    return st.transactions.filter(function (x) {
+      return x.type === type && x.date.slice(0, 7) === m && (!cat || x.category === cat);
+    }).reduce(function (a, x) { return a + x.amount; }, 0);
+  }
+  function fillCats(sel, type) {
+    sel.replaceChildren();
+    (type === "income" ? CATS_IN : CATS_OUT).forEach(function (n) { var o = el("option", null, n); o.value = n; sel.appendChild(o); });
+  }
+  function financeTiles() {
+    var inc = monthSum("income"), exp = monthSum("expense"), bal = inc - exp;
+    var rate = inc ? Math.round(bal / inc * 100) : 0;
+    return grid("g4", [statTile(money(inc), "Income this month"), statTile(money(exp), "Expenses this month"), statTile(money(bal), "Balance", bal < 0), statTile(rate + "%", "Savings rate", rate < 0)]);
+  }
+  function txnCard() {
+    var c = card("Transactions");
+    var type = el("select");
+    [["expense", "Expense"], ["income", "Income"]].forEach(function (p) { var o = el("option", null, p[1]); o.value = p[0]; type.appendChild(o); });
+    var amt = inputEl("number", "Amount"); amt.min = "0"; amt.step = "0.01";
+    var cat = el("select"); fillCats(cat, "expense");
+    type.onchange = function () { fillCats(cat, type.value); };
+    var dt = inputEl("date", ""); dt.value = today();
+    var note = inputEl("text", "Note (optional)"); note.maxLength = 80;
+    var go = el("button", "btn", "Add"); go.type = "submit";
+    var f = el("form", "row");
+    f.append(type, amt, cat, dt, note, go);
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = +amt.value;
+      if (!(v > 0)) { amt.focus(); return; }
+      st.transactions.unshift({ id: uid(), type: type.value, amount: Math.round(v * 100) / 100, category: cat.value, date: dt.value || today(), note: note.value.trim() });
+      save(); render();
+      showToast("Transaction added");
+    });
+    c.appendChild(f);
+    var recent = st.transactions.slice().sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 10);
+    if (!recent.length) c.appendChild(el("div", "empty", "No transactions yet."));
+    var list = el("div", "tx-list");
+    recent.forEach(function (x) {
+      var row = el("div", "tx"), info = el("div", "tx-info");
+      info.appendChild(el("span", "tx-cat", x.category + (x.note ? " · " + x.note : "")));
+      info.appendChild(el("span", "tx-date", shortDay(x.date)));
+      row.append(info, el("span", "tx-amt " + x.type, (x.type === "income" ? "+" : "-") + money(x.amount)), iconBtn("x", function () { st.transactions = removeById(st.transactions, x.id); save(); render(); }, "Delete transaction", "del"));
+      list.appendChild(row);
+    });
+    c.appendChild(list);
+    return c;
+  }
+  function budgetCard() {
+    var c = card("Monthly budgets");
+    var cat = el("select"); fillCats(cat, "expense");
+    var lim = inputEl("number", "Monthly limit"); lim.min = "1";
+    var go = el("button", "btn", "Set budget"); go.type = "submit";
+    var f = el("form", "row");
+    f.append(cat, lim, go);
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = +lim.value;
+      if (!(v > 0)) { lim.focus(); return; }
+      var ex = st.budgets.filter(function (b) { return b.category === cat.value; })[0];
+      if (ex) ex.limit = v; else st.budgets.push({ id: uid(), category: cat.value, limit: v });
+      save(); render();
+    });
+    c.appendChild(f);
+    if (!st.budgets.length) c.appendChild(el("div", "empty", "Set a monthly limit for a category to track spending."));
+    st.budgets.forEach(function (b) {
+      var spent = monthSum("expense", b.category), pct = b.limit ? spent / b.limit * 100 : 0;
+      var r = el("div", "bud"), top = el("div", "bud-top");
+      top.append(el("span", "bud-name", b.category), el("span", "bud-amt" + (pct > 100 ? " over" : ""), money(spent) + " of " + money(b.limit)), iconBtn("x", function () { st.budgets = removeById(st.budgets, b.id); save(); render(); }, "Remove budget", "del"));
+      r.append(top, bar(pct));
+      c.appendChild(r);
+    });
+    return c;
+  }
+  function dashFinance() {
+    var wrap = el("div", "stack");
+    wrap.appendChild(financeTiles());
+    wrap.appendChild(grid("g2", [txnCard(), budgetCard()]));
+    wrap.appendChild(savingsSection());
+    return wrap;
+  }
+
+  function savingsSection() {
+    var total = st.savings.reduce(function (a, g) { return a + g.saved; }, 0);
+    var goal = st.savings.reduce(function (a, g) { return a + g.target; }, 0);
+    var reached = st.savings.filter(function (g) { return g.saved >= g.target; }).length;
+    var wrap = el("div", "stack");
+    wrap.appendChild(grid("g4", [statTile(money(total), "Total saved"), statTile(money(goal), "Total target"), statTile(money(Math.max(0, goal - total)), "Remaining"), statTile(reached, "Goals reached")]));
+    var head = card("Overall progress");
+    var hr = el("div", "dash-head");
+    hr.append(ring(goal ? total / goal * 100 : 0), el("p", null, "Progress toward all of your savings targets."));
+    head.appendChild(hr);
+    wrap.appendChild(head);
+
+    var form = card("New savings goal");
+    var n = inputEl("text", "Savings goal name"), tg = inputEl("number", "Target amount"), dl = inputEl("date", "");
+    var r = el("div", "row");
+    r.append(n, tg, dl, fieldBtn("Add savings goal", function () {
+      var name = n.value.trim();
+      if (!name) return;
+      st.savings.unshift({ id: uid(), name: name, target: Math.max(1, +tg.value || 1), saved: 0, deadline: dl.value });
+      save(); render();
+    }, "btn"));
+    form.appendChild(r);
+    wrap.appendChild(form);
+
+    if (!st.savings.length) {
+      wrap.appendChild(el("div", "empty", "No savings goals yet. Add one above."));
+      return wrap;
+    }
+    var tbl = el("table", "tbl"), thead = el("thead"), hrow = el("tr"), tb = el("tbody");
+    ["Goal", "Deadline", "Saved", "Target", "Progress", "Actions"].forEach(function (h) { hrow.appendChild(el("th", null, h)); });
+    thead.appendChild(hrow);
+    tbl.appendChild(thead);
+    function cell(x) { var c = el("td"); if (x && x.nodeType) c.appendChild(x); else c.textContent = x; return c; }
+    st.savings.forEach(function (g) {
+      var tr = el("tr"), acts = el("div", "acts"), amt = inputEl("number", "Amount");
+      amt.min = "0"; amt.setAttribute("aria-label", "Amount");
+      acts.appendChild(amt);
+      acts.appendChild(fieldBtn("Deposit", function () { var v = +amt.value || 0; if (v > 0) { g.saved += v; save(); render(); } }));
+      acts.appendChild(fieldBtn("Withdraw", function () { var v = +amt.value || 0; if (v > 0) { g.saved = Math.max(0, g.saved - v); save(); render(); } }));
+      acts.appendChild(iconBtn("x", function () { st.savings = removeById(st.savings, g.id); save(); render(); }, "Delete goal", "del"));
+      tr.appendChild(cell(g.name));
+      tr.appendChild(cell(g.deadline ? shortDay(g.deadline) : "–"));
+      tr.appendChild(cell(money(g.saved)));
+      tr.appendChild(cell(money(g.target)));
+      tr.appendChild(cell(bar(g.saved / g.target * 100)));
+      tr.appendChild(cell(acts));
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    var scroll = el("div", "scroll");
+    scroll.appendChild(tbl);
+    wrap.appendChild(scroll);
+    return wrap;
+  }
+
+  /* ---------- habits ---------- */
+  function streak(h) {
+    var n = 0, d = new Date();
+    if (h.dates.indexOf(today()) < 0) d.setDate(d.getDate() - 1);
+    while (h.dates.indexOf(fmt(d)) > -1) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  function dashHabits() {
+    var t0 = today(), now = new Date(), days = [];
+    for (var k = 13; k >= 0; k--) days.push(fmt(new Date(now.getFullYear(), now.getMonth(), now.getDate() - k)));
+    var week = days.slice(7), weekDone = 0;
+    st.habits.forEach(function (h) { week.forEach(function (d) { if (h.dates.indexOf(d) > -1) weekDone++; }); });
+    var possible = st.habits.length * 7;
+    var doneToday = st.habits.filter(function (h) { return h.dates.indexOf(t0) > -1; }).length;
+    var best = st.habits.reduce(function (a, h) { return Math.max(a, streak(h)); }, 0);
+    var wrap = el("div", "stack");
+    wrap.appendChild(grid("g4", [statTile(st.habits.length, "Momentum"), statTile(doneToday + " of " + st.habits.length, "Done today"), statTile(best, "Best streak"), statTile((possible ? Math.round(weekDone / possible * 100) : 0) + "%", "Last 7 days")]));
+
+    var form = card("New habit");
+    var n = inputEl("text", "e.g. Read 20 minutes");
+    var r = el("div", "row");
+    r.append(n, fieldBtn("Add habit", function () {
+      var name = n.value.trim();
+      if (!name) return;
+      st.habits.unshift({ id: uid(), name: name, dates: [] });
+      save(); render();
+    }, "btn"));
+    form.appendChild(r);
+    wrap.appendChild(form);
+
+    if (!st.habits.length) {
+      wrap.appendChild(el("div", "empty", "No habits yet. Add one above to start tracking."));
+      return wrap;
+    }
+    var tbl = el("table", "tbl heat"), thead = el("thead"), hrow = el("tr"), tb = el("tbody");
+    hrow.appendChild(el("th", null, "Habit"));
+    days.forEach(function (d) { hrow.appendChild(el("th", null, LETTERS[dayOf(d).getDay()] + " " + dayOf(d).getDate())); });
+    hrow.appendChild(el("th", null, "Streak"));
+    thead.appendChild(hrow);
+    tbl.appendChild(thead);
+    st.habits.forEach(function (h) {
+      var tr = el("tr"), nm = el("td", "hn", h.name);
+      nm.appendChild(iconBtn("x", function () { st.habits = removeById(st.habits, h.id); save(); render(); }, "Delete habit", "del"));
+      tr.appendChild(nm);
+      days.forEach(function (ds) {
+        var on = h.dates.indexOf(ds) > -1;
+        var b = el("button", "hcell" + (on ? " on" : "") + (ds === t0 ? " now" : ""));
+        b.type = "button";
+        b.title = shortDay(ds);
+        b.setAttribute("aria-label", h.name + " " + shortDay(ds));
+        b.onclick = function () {
+          var i = h.dates.indexOf(ds);
+          if (i > -1) h.dates.splice(i, 1); else h.dates.push(ds);
+          save(); render();
+        };
+        var td = el("td");
+        td.appendChild(b);
+        tr.appendChild(td);
+      });
+      tr.appendChild(el("td", null, String(streak(h))));
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    var scroll = el("div", "scroll");
+    scroll.appendChild(tbl);
+    wrap.appendChild(scroll);
+    return wrap;
+  }
+
+  /* ---------- navigation and page ---------- */
+  function titleOf(v) {
+    if (v.indexOf("p:") === 0) return v.slice(2);
+    if (v === "account") return "Account";
+    var out = "";
+    NAV.forEach(function (g) { g[1].forEach(function (it) { if (it[0] === v) out = it[1]; }); });
+    return out;
+  }
+  function renderNav() {
+    var box = $("nav");
+    $("avatar").textContent = initials(currentUser());
+    box.replaceChildren();
+    NAV.forEach(function (group) {
+      var sec = el("div", "sec");
+      sec.appendChild(el("div", "sec-h", group[0]));
+      group[1].forEach(function (it) {
+        var b = el("button", "nav-b" + (view === it[0] ? " active" : ""));
+        b.type = "button";
+        b.title = it[1];
+        b.appendChild(icText(it[2], it[1], "lbl"));
+        if (it[0] !== "overview" && !MODS[it[0]]) {
+          b.appendChild(el("span", "cnt", String(st.tasks.filter(function (t) { return inView(t, it[0]); }).length)));
+        }
+        b.onclick = function () { view = it[0]; render(); };
+        sec.appendChild(b);
+      });
+      box.appendChild(sec);
+    });
+    var pb = $("projs");
+    pb.replaceChildren();
+    projects().forEach(function (p) {
+      var key = "p:" + p, b = el("button", "nav-b" + (view === key ? " active" : ""));
+      b.type = "button";
+      b.appendChild(el("span", "lbl", p));
+      b.appendChild(el("span", "cnt", String(st.tasks.filter(function (t) { return inView(t, key); }).length)));
+      b.onclick = function () { view = key; render(); };
+      pb.appendChild(b);
+    });
+  }
+  function render() {
+    document.documentElement.setAttribute("data-theme", st.settings.theme);
+    renderTabbar();
+    $("tabbar").hidden = $("app").hidden;
+    renderNav();
+    $("title").textContent = titleOf(view);
+    $("sub").textContent = view.indexOf("p:") === 0 ? "Tasks in this project" : (SUB[view] || "");
+    var v = $("view");
+    v.replaceChildren();
+    if (view === "overview") v.appendChild(renderOverview());
+    else if (view === "planner") v.appendChild(dashPlanner());
+    else if (view === "goals") v.appendChild(dashGoals());
+    else if (view === "finance") v.appendChild(dashFinance());
+    else if (view === "projects") v.appendChild(renderProjects());
+    else if (view === "account") v.appendChild(renderAccount());
+    
+    else v.appendChild(renderTasks());
+  }
+
+  /* ---------- edit dialog ---------- */
+  function renderSubs() {
+    var box = $("dSubs");
+    box.replaceChildren();
+    draft.subtasks.forEach(function (s, i) {
+      var r = el("div", "sub-row" + (s.done ? " done" : ""));
+      var cb = inputEl("checkbox", ""); cb.type = "checkbox"; cb.checked = s.done;
+      cb.onchange = function () { s.done = cb.checked; renderSubs(); };
+      var tx = inputEl("text", ""); tx.value = s.text; tx.maxLength = 200;
+      tx.oninput = function () { s.text = tx.value; };
+      var rm = iconBtn("x", function () { draft.subtasks.splice(i, 1); renderSubs(); }, "Remove subtask");
+      r.append(cb, tx, rm);
+      box.appendChild(r);
+    });
+  }
+  function openEdit(id) {
+    var t = find(id);
+    if (!t) return;
+    editId = id;
+    draft = JSON.parse(JSON.stringify(t));
+    $("dTitle").value = t.title;
+    $("dNotes").value = t.notes;
+    $("dStatus").value = t.status;
+    $("dPrio").value = t.priority;
+    $("dRepeat").value = t.repeat;
+    $("dDue").value = t.due;
+    $("dEst").value = t.estimate || "";
+    $("dRemind").value = t.remind || "";
+    fillProjectSelect($("dProj"), t.project);
+    $("dSubIn").value = "";
+    renderSubs();
+    $("dlg").showModal();
+  }
+  $("dSubIn").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    var v = $("dSubIn").value.trim();
+    if (v) draft.subtasks.push({ id: uid(), text: v, done: false });
+    $("dSubIn").value = "";
+    renderSubs();
+  });
+  $("dForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var t = find(editId);
+    if (t) {
+      t.title = $("dTitle").value.trim() || t.title;
+      t.notes = $("dNotes").value;
+      t.status = $("dStatus").value;
+      t.priority = $("dPrio").value;
+      t.repeat = $("dRepeat").value;
+      t.due = $("dDue").value;
+      t.estimate = Math.max(0, parseInt($("dEst").value, 10) || 0);
+      if (t.remind !== $("dRemind").value) t.fired = false;
+      t.remind = $("dRemind").value || "";
+      t.project = $("dProj").value;
+      t.subtasks = draft.subtasks.filter(function (s) { return s.text.trim(); });
+      if (t.status === "done") { if (!t.completedAt) t.completedAt = Date.now(); }
+      else t.completedAt = 0;
+      save();
+    }
+    $("dlg").close();
+    render();
+  });
+  $("dCancel").onclick = function () { $("dlg").close(); };
+  $("dDel").onclick = function () { var id = editId; $("dlg").close(); removeTask(id); };
+
+  /* ---------- sidebar actions ---------- */
+  $("addProj").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("newProj").value.trim();
+    if (!name) return;
+    if (st.projects.indexOf(name) < 0) st.projects.push(name);
+    save();
+    $("newProj").value = "";
+    view = "p:" + name;
+    render();
+  });
+
+  /* ---------- search, shortcuts, login ---------- */
+  document.addEventListener("keydown", function (e) {
+    if ($("dlg").open) return;
+    var tag = (e.target.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
+    if (e.key === "/") {
+      var s = document.querySelector('input[type="search"]');
+      if (s) { e.preventDefault(); s.focus(); }
+    }
+    if (e.key === "n") {
+      var t = document.querySelector("form.quick input.t");
+      if (t) { e.preventDefault(); t.focus(); }
+    }
+  });
+  function signIn(name) {
+    try { localStorage.setItem("todo-user", name); } catch (e) {}
+    $("who").textContent = name;
+    $("login").hidden = true;
+    $("app").hidden = false;
+    view = "overview";
+    render();
+    showToast("Welcome, " + name + "!");
+  }
+  $("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var n = $("lUser").value.trim();
+    if (!n) { $("lUser").focus(); return; }
+    $("lPass").value = "";
+    signIn(n);
+  });
+  function signOut() {
+    $("app").hidden = true;
+    $("login").hidden = false;
+    $("who").textContent = "";
+    $("lUser").focus();
+  };
+  try { $("lUser").value = localStorage.getItem("todo-user") || ""; } catch (e) {}
+  $("navToggle").prepend(ic("panel"));
+  $("hideNav").textContent = "Hide";
+  var brand = document.querySelector("aside .brand");
+  brand.appendChild($("hideNav"));
+  brand.title = "Home";
+  document.querySelector(".head-row").appendChild($("accBtn"));
+  brand.onclick = function () { view = "overview"; render(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  function setNav(hide) {
+    $("app").classList.toggle("nav-hidden", hide);
+    $("navTxt").textContent = hide ? "Show menu" : "Hide menu";
+    $("hideNav").textContent = hide ? "Show" : "Hide";
+  }
+  $("navToggle").onclick = function () { setNav(false); };
+  $("hideNav").onclick = function (e) { e.stopPropagation(); setNav(!$("app").classList.contains("nav-hidden")); };
+  function openAccount() { view = "account"; render(); }
+  $("accBtn").onclick = openAccount;
+  $("accBtn").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openAccount(); }
+  });
+  window.addEventListener("offline", function () { showToast("You are offline. Your data stays on this device."); });
+  window.addEventListener("online", function () { showToast("Back online."); });
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (t && t.tagName === "INPUT" && t.type === "date" && t.showPicker) { try { t.showPicker(); } catch (err) {} }
+  });
+  document.addEventListener("keydown", function (e) {
+    var t = e.target;
+    if (t && t.tagName === "INPUT" && t.type === "date" && e.key !== "Tab" && e.key !== "Enter") e.preventDefault();
+  });
+  $("sheetClose").onclick = closeSheet;
+  $("sheet").addEventListener("click", function (e) { if (e.target.id === "sheet") closeSheet(); });
+  startSync();
+  setInterval(checkReminders, 20000);
+  checkReminders();
+  render();
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("sw.js");
+}
+</script>
+</body>
+</html>
