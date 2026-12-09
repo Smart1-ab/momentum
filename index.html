@@ -502,6 +502,8 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
 .psec { display: none !important; }
 .dl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .boot { min-height: 100vh; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
+.sync { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+.sync.bad { color: var(--high); }
 </style>
 </head>
 <body>
@@ -586,6 +588,7 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
     <header class="page-head">
       <div class="head-row"><h1 id="title"></h1><button class="ghost sm" id="navToggle" type="button"><span id="navTxt">Hide menu</span></button></div>
       <p id="sub"></p>
+    <p class="sync" id="syncMsg"></p>
     </header>
     <div id="view"></div>
   </main>
@@ -1285,12 +1288,20 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   }
   function cloudSave() {
     if (!cloudUser) return;
+    setSync("Saving...");
     sb.from("app_state").upsert({ user_id: cloudUser.id, data: st, updated_at: st.updated || 0 }).then(function (r) {
-      if (r.error) console.warn(r.error.message);
+      if (r.error) setSync("Not saved: " + r.error.message, true);
+      else setSync("Saved " + new Date().toLocaleTimeString());
     });
   }
   function normalize(d) {
     return Object.assign({ tasks: [], projects: [], goals: [], savings: [], habits: [], transactions: [], budgets: [], settings: { theme: "dark", currency: "USD" }, updated: 0, projectInfo: {} }, d);
+  }
+  function setSync(t, bad) {
+    var s = $("syncMsg");
+    if (!s) return;
+    s.textContent = t;
+    s.className = "sync" + (bad ? " bad" : "");
   }
   var rtChannel = null;
   function listenLive() {
@@ -1304,12 +1315,13 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
         render();
       })
-      .subscribe();
+      .subscribe(function (status) { if (status === "SUBSCRIBED") setSync("Live sync on"); });
   }
   function startSync() {
     if (!cloudUser) return;
     sb.from("app_state").select("data").eq("user_id", cloudUser.id).maybeSingle().then(function (r) {
-      if (r.error) return;
+      if (r.error) { setSync("Could not load: " + r.error.message, true); return; }
+      setSync("Synced " + new Date().toLocaleTimeString());
       var d = r.data ? r.data.data : null;
       if (!d) { cloudSave(); return; }
       if ((d.updated || 0) > (st.updated || 0)) {
@@ -2106,6 +2118,8 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   startSync();
   try { var th = localStorage.getItem("momentum-theme"); if (th) document.documentElement.setAttribute("data-theme", th); } catch (e) {}
   window.addEventListener("pagehide", cloudSave);
+  window.addEventListener("online", function () { if (cloudUser) startSync(); });
+  setInterval(function () { if (cloudUser && document.visibilityState === "visible") startSync(); }, 10000);
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") cloudSave();
     else if (cloudUser) startSync();
