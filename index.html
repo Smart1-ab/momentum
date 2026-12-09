@@ -703,7 +703,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   var KEY = "todo-pro-v1", OLD = "todo-items-v1";
   var PRIO = { low: 1, normal: 2, high: 3 }, PL = { low: "Low", normal: "Medium", high: "High" };
   var NAV = [
-    ["Tasks", [["overview", "Overview", "grid"], ["today", "Today", "sun"], ["upcoming", "Upcoming", "arrow"], ["starred", "Starred", "star"], ["backlog", "Backlog", "archive"], ["done", "Completed", "done"]]],
+    ["Tasks", [["overview", "Overview", "grid"], ["today", "Todo", "sun"], ["upcoming", "Upcoming", "arrow"], ["starred", "Starred", "star"], ["backlog", "Backlog", "archive"], ["done", "Completed", "done"]]],
     ["Planning", [["planner", "Planner", "planner"], ["goals", "Goals", "target"]]],
     ["Workspace", [["projects", "Projects", "folder"]]],
     ["Money", [["finance", "Finance", "wallet"]]]
@@ -1395,7 +1395,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   function renderTabbar() {
     var bar = $("tabbar");
     bar.replaceChildren();
-    var tabs = [["overview", "Home", "grid"], ["today", "Today", "sun"], ["planner", "Planner", "planner"], ["goals", "Goals", "target"], ["finance", "Finance", "wallet"]];
+    var tabs = [["overview", "Home", "grid"], ["today", "Todo", "sun"], ["planner", "Planner", "planner"], ["goals", "Goals", "target"], ["finance", "Finance", "wallet"]];
     var isTab = tabs.some(function (t) { return t[0] === view; });
     tabs.forEach(function (t) {
       var b = el("button", "tab" + (view === t[0] ? " active" : ""));
@@ -1616,17 +1616,6 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         if (t.remind) it.appendChild(icText("clock", t.remind.split("T")[1] || "", "pmeta"));
         col.appendChild(it);
       });
-      var add = inputEl("text", "Add task");
-      add.className = "padd";
-      add.setAttribute("aria-label", "Add task on " + name);
-      add.onkeydown = function (e) {
-        if (e.key !== "Enter") return;
-        var v = add.value.trim();
-        if (!v) return;
-        st.tasks.unshift(blank({ title: v, due: ds, status: "todo" }));
-        save(); render();
-      };
-      col.appendChild(add);
       board.appendChild(col);
     });
     wrap.appendChild(board);
