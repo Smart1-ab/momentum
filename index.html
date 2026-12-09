@@ -522,7 +522,6 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
     <div class="brand">Momentum</div>
     <h2>Welcome back</h2>
     <p class="note">Sign in to pick up where you left off.</p>
-    <label class="field">Your name (for new accounts) <input id="lName" maxlength="40" autocomplete="name"></label>
     <label class="field">Email <input id="lEmail" type="email" required autocomplete="email"></label>
     <label class="field">Password
       <span class="pw"><input id="lPass" type="password" minlength="8" required autocomplete="current-password"><button type="button" class="pw-btn" id="togglePass">Show</button></span>
@@ -531,6 +530,34 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
     <button class="ghost" type="button" id="forgotBtn">Forgot password?</button>
     <button class="ghost" type="button" id="signUpBtn">Create account</button>
     <p class="note" id="authMsg"></p>
+  </form>
+  <form class="login-card" id="signupForm" autocomplete="on" hidden>
+    <div class="brand">Momentum</div>
+    <h2>Create account</h2>
+    <label class="field">Your name <input id="suName" maxlength="40" required autocomplete="name"></label>
+    <label class="field">Email <input id="suEmail" type="email" required autocomplete="email"></label>
+    <label class="field">Password (at least 8 characters) <input id="suPass" type="password" minlength="8" required autocomplete="new-password"></label>
+    <button class="btn" type="submit">Create account</button>
+    <button class="ghost backToLogin" type="button">Back to sign in</button>
+    <p class="note" id="suMsg"></p>
+  </form>
+  <form class="login-card" id="forgotForm" autocomplete="on" hidden>
+    <div class="brand">Momentum</div>
+    <h2>Forgot password</h2>
+    <p class="note">Enter your email. We will send you a link to set a new password.</p>
+    <label class="field">Email <input id="fEmail" type="email" required autocomplete="email"></label>
+    <button class="btn" type="submit">Send reset link</button>
+    <button class="ghost backToLogin" type="button">Back to sign in</button>
+    <p class="note" id="fMsg"></p>
+  </form>
+  <form class="login-card" id="resetForm" autocomplete="off" hidden>
+    <div class="brand">Momentum</div>
+    <h2>Set new password</h2>
+    <p class="note">Choose a new password for your account.</p>
+    <label class="field">New password (at least 8 characters) <input id="rPass" type="password" minlength="8" required autocomplete="new-password"></label>
+    <label class="field">Confirm new password <input id="rPass2" type="password" minlength="8" required autocomplete="new-password"></label>
+    <button class="btn" type="submit">Save new password</button>
+    <p class="note" id="rMsg"></p>
   </form>
 </div>
 
@@ -1962,33 +1989,66 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       enterApp(r.data.user);
     });
   });
-  $("forgotBtn").onclick = function () {
-    var email = $("lEmail").value.trim();
-    if (!email) { setAuthMsg("Type your email above, then click Forgot password."); return; }
-    setAuthMsg("Sending reset link...");
-    sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname }).then(function (r) {
-      setAuthMsg(r.error ? r.error.message : "Check your email for a link to reset your password.");
-    });
-  };
-  $("signUpBtn").onclick = function () {
-    var email = $("lEmail").value.trim(), pass = $("lPass").value;
-    if (!email || pass.length < 8) { setAuthMsg("Use a valid email and a password of at least 8 characters."); return; }
-    setAuthMsg("Creating account...");
-    sb.auth.signUp({ email: email, password: pass, options: { data: { name: $("lName").value.trim() } } }).then(function (r) {
-      if (r.error) { setAuthMsg(r.error.message); return; }
-      if (r.data.session) { $("lPass").value = ""; enterApp(r.data.user); }
-      else setAuthMsg("Account created. Check your email to confirm, then sign in.");
-    });
-  };
+  function showPanel(id) {
+    ["loginForm", "signupForm", "forgotForm", "resetForm"].forEach(function (f) { $(f).hidden = f !== id; });
+  }
+  var recoveryFlag = location.hash.indexOf("type=recovery") > -1;
+  $("forgotBtn").onclick = function () { setAuthMsg(""); showPanel("forgotForm"); };
+  $("signUpBtn").onclick = function () { setAuthMsg(""); showPanel("signupForm"); };
+  document.querySelectorAll(".backToLogin").forEach(function (b) {
+    b.onclick = function () { setAuthMsg(""); showPanel("loginForm"); };
+  });
   $("togglePass").onclick = function () {
     var p = $("lPass"), show = p.type === "password";
     p.type = show ? "text" : "password";
     this.textContent = show ? "Hide" : "Show";
   };
-  sb.auth.onAuthStateChange(function (event) {
-    if (event === "PASSWORD_RECOVERY") recovering = true;
+  $("forgotForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = $("fEmail").value.trim();
+    if (!email) return;
+    $("fMsg").textContent = "Sending...";
+    sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname }).then(function (r) {
+      $("fMsg").textContent = r.error ? r.error.message : "Check your email. Open the link to set a new password.";
+    });
   });
+  $("signupForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("suName").value.trim(), email = $("suEmail").value.trim(), pass = $("suPass").value;
+    if (pass.length < 8) { $("suMsg").textContent = "Password must be at least 8 characters."; return; }
+    $("suMsg").textContent = "Creating account...";
+    sb.auth.signUp({ email: email, password: pass, options: { data: { name: name } } }).then(function (r) {
+      if (r.error) { $("suMsg").textContent = r.error.message; return; }
+      sb.auth.signOut().then(function () {
+        $("suName").value = ""; $("suEmail").value = ""; $("suPass").value = ""; $("suMsg").textContent = "";
+        showPanel("loginForm");
+        setAuthMsg("Account created. Sign in with your email and password.");
+      });
+    });
+  });
+  $("resetForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var a = $("rPass").value, b = $("rPass2").value;
+    if (a.length < 8) { $("rMsg").textContent = "Password must be at least 8 characters."; return; }
+    if (a !== b) { $("rMsg").textContent = "The two passwords do not match."; return; }
+    $("rMsg").textContent = "Saving...";
+    sb.auth.updateUser({ password: a }).then(function (r) {
+      if (r.error) { $("rMsg").textContent = r.error.message; return; }
+      recoveryFlag = false;
+      history.replaceState(null, "", window.location.pathname);
+      sb.auth.signOut().then(function () {
+        $("rPass").value = ""; $("rPass2").value = ""; $("rMsg").textContent = "";
+        showPanel("loginForm");
+        setAuthMsg("Password saved. Sign in with your new password.");
+      });
+    });
+  });
+  sb.auth.onAuthStateChange(function (event) {
+    if (event === "PASSWORD_RECOVERY") { recoveryFlag = true; leaveApp(); showPanel("resetForm"); }
+  });
+  if (recoveryFlag) showPanel("resetForm");
   sb.auth.getSession().then(function (r) {
+    if (recoveryFlag) { showPanel("resetForm"); return; }
     if (r.data && r.data.session) enterApp(r.data.session.user);
   });
   $("navToggle").prepend(ic("panel"));
