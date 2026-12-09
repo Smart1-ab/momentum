@@ -1866,6 +1866,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   }
   function render() {
     document.documentElement.setAttribute("data-theme", st.settings.theme);
+    try { if (cloudUser) localStorage.setItem("momentum-settings-" + cloudUser.id, JSON.stringify(st.settings)); } catch (e) {}
     renderTabbar();
     $("tabbar").hidden = $("app").hidden;
     renderNav();
@@ -1986,6 +1987,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     userAvatar = (user.user_metadata && user.user_metadata.avatar) || "";
     if (localStorage.getItem("momentum-owner") !== user.id) st = normalize({ settings: st.settings });
     try { localStorage.setItem("momentum-owner", user.id); } catch (e) {}
+    try { var cached = JSON.parse(localStorage.getItem("momentum-settings-" + user.id)); if (cached) st.settings = cached; } catch (e) {}
     $("who").textContent = name;
     $("login").hidden = true;
     $("app").hidden = false;
