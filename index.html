@@ -499,6 +499,7 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
 .pw-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--gold-d); font-weight: 600; cursor: pointer; padding: 6px 8px; }
 .timer { color: var(--gold-d); font-weight: 600; font-size: 12px; }
 .avatar { background-size: cover; background-position: center; }
+.psec { display: none !important; }
 </style>
 </head>
 <body>
@@ -1100,6 +1101,9 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     }, "btn"));
     var av = el("span", "avatar big", userAvatar ? "" : initials(name));
     if (userAvatar) av.style.backgroundImage = "url(" + userAvatar + ")";
+    av.style.cursor = "pointer";
+    av.title = "Change photo";
+    av.onclick = function () { up.click(); };
     var up = el("input");
     up.type = "file"; up.accept = "image/*"; up.hidden = true;
     up.onchange = function () {
@@ -1112,7 +1116,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         showToast("Photo updated");
       });
     };
-    row.append(av, up, fieldBtn("Upload photo", function () { up.click(); }, "ghost sm"), form);
+    row.append(av, up, form);
     prof.appendChild(row);
     wrap.appendChild(prof);
     wrap.appendChild(grid("g4", [statTile(st.tasks.length, "Tasks"), statTile(st.goals.length, "Goals"), statTile(st.savings.length, "Savings goals")]));
