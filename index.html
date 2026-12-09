@@ -515,10 +515,11 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
     <div class="brand">Momentum</div>
     <h2>Welcome back</h2>
     <p class="note">Sign in to pick up where you left off.</p>
-    <label class="field">Name <input id="lUser" maxlength="40" required autocomplete="username"></label>
-    <label class="field">Password <input id="lPass" type="password" maxlength="100" autocomplete="current-password"></label>
+    <label class="field">Email <input id="lEmail" type="email" required autocomplete="email"></label>
+    <label class="field">Password <input id="lPass" type="password" minlength="6" required autocomplete="current-password"></label>
     <button class="btn" type="submit">Sign in</button>
-    <p class="note">Accounts are kept on this device. Passwords are not checked yet.</p>
+    <button class="ghost" type="button" id="signUpBtn">Create account</button>
+    <p class="note" id="authMsg"></p>
   </form>
 </div>
 
@@ -608,6 +609,12 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
   <button type="button" id="toastBtn">Undo</button>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
+<script>
+var SUPABASE_URL = "https://tsrlohavtfivxdopxjtl.supabase.co";
+var SUPABASE_KEY = "sb_publishable_eEUn3PjJsq2fZnhRKormyA_YgPtRCou";
+var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+</script>
 <script>
 (function () {
   var KEY = "todo-pro-v1", OLD = "todo-items-v1";
@@ -1161,36 +1168,33 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
 
   var remote = null, pushT = null;
   function pushRemote() {
-    if (!remote) return;
+    if (!cloudUser) return;
     clearTimeout(pushT);
-    pushT = setTimeout(function () {
-      remote.set(JSON.parse(JSON.stringify(st))).catch(function () {});
-    }, 800);
+    pushT = setTimeout(cloudSave, 800);
+  }
+  function cloudSave() {
+    if (!cloudUser) return;
+    sb.from("app_state").upsert({ user_id: cloudUser.id, data: st, updated_at: st.updated || 0 }).then(function (r) {
+      if (r.error) console.warn(r.error.message);
+    });
   }
   function normalize(d) {
     return Object.assign({ tasks: [], projects: [], goals: [], savings: [], habits: [], transactions: [], budgets: [], settings: { theme: "dark", currency: "USD" }, updated: 0 }, d);
   }
   function startSync() {
-    if (!window.claude || !window.claude.use) return;
-    Promise.all([window.claude.use("db"), window.claude.use("user")]).then(function (r) {
-      var db = r[0], user = r[1];
-      if (!db || !user) return null;
-      return user.id().then(function (uid) {
-        remote = db.doc("data/users/" + uid + "/state");
-        remote.onSnapshot(function (snap) {
-          if (snap.metadata && snap.metadata.hasPendingWrites) return;
-          var d = snap.exists ? snap.data() : null;
-          if (!d) { pushRemote(); return; }
-          if ((d.updated || 0) > (st.updated || 0)) {
-            st = normalize(d);
-            try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
-            render();
-          } else if ((st.updated || 0) > (d.updated || 0)) {
-            pushRemote();
-          }
-        }, function () {});
-      });
-    }).catch(function () {});
+    if (!cloudUser) return;
+    sb.from("app_state").select("data").eq("user_id", cloudUser.id).maybeSingle().then(function (r) {
+      if (r.error) return;
+      var d = r.data ? r.data.data : null;
+      if (!d) { cloudSave(); return; }
+      if ((d.updated || 0) > (st.updated || 0)) {
+        st = normalize(d);
+        try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+        render();
+      } else if ((st.updated || 0) > (d.updated || 0)) {
+        cloudSave();
+      }
+    });
   }
 
   function go(v) {
@@ -1814,29 +1818,53 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
       if (t) { e.preventDefault(); t.focus(); }
     }
   });
-  function signIn(name) {
-    try { localStorage.setItem("todo-user", name); } catch (e) {}
+  var cloudUser = null;
+  function setAuthMsg(t) { $("authMsg").textContent = t; }
+  function enterApp(user) {
+    cloudUser = user;
+    var name = (user.email || "Guest").split("@")[0];
     $("who").textContent = name;
     $("login").hidden = true;
     $("app").hidden = false;
     view = "overview";
     render();
+    startSync();
     showToast("Welcome, " + name + "!");
   }
-  $("loginForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var n = $("lUser").value.trim();
-    if (!n) { $("lUser").focus(); return; }
-    $("lPass").value = "";
-    signIn(n);
-  });
-  function signOut() {
+  function leaveApp() {
+    cloudUser = null;
     $("app").hidden = true;
     $("login").hidden = false;
     $("who").textContent = "";
-    $("lUser").focus();
+    setAuthMsg("");
+  }
+  function signOut() {
+    sb.auth.signOut().then(leaveApp, leaveApp);
+  }
+  $("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = $("lEmail").value.trim(), pass = $("lPass").value;
+    if (!email || !pass) { setAuthMsg("Enter your email and password."); return; }
+    setAuthMsg("Signing in...");
+    sb.auth.signInWithPassword({ email: email, password: pass }).then(function (r) {
+      if (r.error) { setAuthMsg(r.error.message); return; }
+      $("lPass").value = "";
+      enterApp(r.data.user);
+    });
+  });
+  $("signUpBtn").onclick = function () {
+    var email = $("lEmail").value.trim(), pass = $("lPass").value;
+    if (!email || pass.length < 6) { setAuthMsg("Use a valid email and a password of at least 6 characters."); return; }
+    setAuthMsg("Creating account...");
+    sb.auth.signUp({ email: email, password: pass }).then(function (r) {
+      if (r.error) { setAuthMsg(r.error.message); return; }
+      if (r.data.session) { $("lPass").value = ""; enterApp(r.data.user); }
+      else setAuthMsg("Account created. Check your email to confirm, then sign in.");
+    });
   };
-  try { $("lUser").value = localStorage.getItem("todo-user") || ""; } catch (e) {}
+  sb.auth.getSession().then(function (r) {
+    if (r.data && r.data.session) enterApp(r.data.session.user);
+  });
   $("navToggle").prepend(ic("panel"));
   $("hideNav").textContent = "Hide";
   var brand = document.querySelector("aside .brand");
