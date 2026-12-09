@@ -524,7 +524,7 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
     <label class="field">Your name (for new accounts) <input id="lName" maxlength="40" autocomplete="name"></label>
     <label class="field">Email <input id="lEmail" type="email" required autocomplete="email"></label>
     <label class="field">Password
-      <span class="pw"><input id="lPass" type="password" minlength="6" required autocomplete="current-password"><button type="button" class="pw-btn" id="togglePass">Show</button></span>
+      <span class="pw"><input id="lPass" type="password" minlength="8" required autocomplete="current-password"><button type="button" class="pw-btn" id="togglePass">Show</button></span>
     </label>
     <button class="btn" type="submit">Sign in</button>
     <button class="ghost" type="button" id="signUpBtn">Create account</button>
@@ -771,7 +771,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY));
-      if (s && Array.isArray(s.tasks)) return { tasks: s.tasks, projects: s.projects || [], goals: s.goals || [], savings: s.savings || [], habits: s.habits || [], transactions: s.transactions || [], budgets: s.budgets || [], settings: s.settings || { theme: "dark", currency: "USD" }, updated: s.updated || 0 };
+      if (s && Array.isArray(s.tasks)) return { tasks: s.tasks, projects: s.projects || [], goals: s.goals || [], savings: s.savings || [], habits: s.habits || [], transactions: s.transactions || [], budgets: s.budgets || [], settings: s.settings || { theme: "dark", currency: "USD" }, updated: s.updated || 0, projectInfo: s.projectInfo || {} };
     } catch (e) {}
     var tasks = [];
     try {
@@ -1137,6 +1137,27 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     curSel.onchange = function () { st.settings.currency = curSel.value; save(); render(); };
     pref.appendChild(accRow("Theme", "Dark is the default. Your choice applies on every device you sign in on.", themeSel));
     pref.appendChild(accRow("Currency", "Used for every amount in the app, including Naira (NGN).", curSel));
+    var acc = card("Account");
+    var em = cloudUser ? cloudUser.email : "";
+    acc.appendChild(accRow("Email", em || "Not signed in", el("span", "pill", em ? "Signed in" : "")));
+    var np = inputEl("password", "New password"), cp = inputEl("password", "Confirm new password");
+    np.setAttribute("aria-label", "New password"); cp.setAttribute("aria-label", "Confirm new password");
+    var pmsg = el("p", "mdesc", "Change password: at least 8 characters. Numbers only or letters only are allowed.");
+    var pwRow = el("div", "row");
+    pwRow.append(np, cp, fieldBtn("Save password", function () {
+      var a = np.value, b = cp.value;
+      if (a.length < 8) { pmsg.textContent = "Password must be at least 8 characters."; return; }
+      if (a !== b) { pmsg.textContent = "The two passwords do not match."; return; }
+      pmsg.textContent = "Saving...";
+      sb.auth.updateUser({ password: a }).then(function (r) {
+        if (r.error) { pmsg.textContent = r.error.message; return; }
+        np.value = ""; cp.value = "";
+        pmsg.textContent = "Password updated.";
+        showToast("Password updated");
+      });
+    }, "btn"));
+    acc.append(pwRow, pmsg);
+    wrap.appendChild(acc);
     wrap.appendChild(pref);
     
     wrap.appendChild(sess);
@@ -1168,11 +1189,15 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   function renderProjects() {
     var wrap = el("div", "stack");
     var f = card("New project"), row = el("div", "row"), n = inputEl("text", "Project name");
+    var sd = inputEl("date", ""), ed = inputEl("date", "");
+    sd.setAttribute("aria-label", "Start date"); ed.setAttribute("aria-label", "End date");
     n.maxLength = 30;
-    row.append(n, fieldBtn("Create project", function () {
+    row.append(n, sd, ed, fieldBtn("Create project", function () {
       var v = n.value.trim();
       if (!v) return;
       if (st.projects.indexOf(v) < 0) st.projects.push(v);
+      st.projectInfo = st.projectInfo || {};
+      st.projectInfo[v] = { start: sd.value, end: ed.value };
       save(); view = "p:" + v; render();
     }, "btn"));
     f.appendChild(row);
@@ -1186,6 +1211,8 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       var c = el("div", "gcard"), tx = el("div", "gtext"), act = el("div", "acts");
       tx.appendChild(el("span", "n", p));
       tx.appendChild(el("span", "m", (all.length - dn) + " open · " + dn + " done"));
+      var pi = (st.projectInfo || {})[p];
+      if (pi && (pi.start || pi.end)) tx.appendChild(el("span", "m", "From " + (pi.start ? shortDay(pi.start) : "start") + " to " + (pi.end ? shortDay(pi.end) : "end")));
       tx.appendChild(bar(all.length ? dn / all.length * 100 : 0));
       act.appendChild(fieldBtn("Open", function () { view = "p:" + p; render(); }, "ghost sm"));
       var del = fieldBtn("Delete", function () {
@@ -1217,7 +1244,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     });
   }
   function normalize(d) {
-    return Object.assign({ tasks: [], projects: [], goals: [], savings: [], habits: [], transactions: [], budgets: [], settings: { theme: "dark", currency: "USD" }, updated: 0 }, d);
+    return Object.assign({ tasks: [], projects: [], goals: [], savings: [], habits: [], transactions: [], budgets: [], settings: { theme: "dark", currency: "USD" }, updated: 0, projectInfo: {} }, d);
   }
   function startSync() {
     if (!cloudUser) return;
@@ -1919,7 +1946,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   });
   $("signUpBtn").onclick = function () {
     var email = $("lEmail").value.trim(), pass = $("lPass").value;
-    if (!email || pass.length < 6) { setAuthMsg("Use a valid email and a password of at least 6 characters."); return; }
+    if (!email || pass.length < 8) { setAuthMsg("Use a valid email and a password of at least 8 characters."); return; }
     setAuthMsg("Creating account...");
     sb.auth.signUp({ email: email, password: pass, options: { data: { name: $("lName").value.trim() } } }).then(function (r) {
       if (r.error) { setAuthMsg(r.error.message); return; }
