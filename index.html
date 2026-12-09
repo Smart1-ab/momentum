@@ -500,6 +500,7 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
 .timer { color: var(--gold-d); font-weight: 600; font-size: 12px; }
 .avatar { background-size: cover; background-position: center; }
 .psec { display: none !important; }
+.dl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -527,6 +528,7 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
       <span class="pw"><input id="lPass" type="password" minlength="8" required autocomplete="current-password"><button type="button" class="pw-btn" id="togglePass">Show</button></span>
     </label>
     <button class="btn" type="submit">Sign in</button>
+    <button class="ghost" type="button" id="forgotBtn">Forgot password?</button>
     <button class="ghost" type="button" id="signUpBtn">Create account</button>
     <p class="note" id="authMsg"></p>
   </form>
@@ -1191,8 +1193,11 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var f = card("New project"), row = el("div", "row"), n = inputEl("text", "Project name");
     var sd = inputEl("date", ""), ed = inputEl("date", "");
     sd.setAttribute("aria-label", "Start date"); ed.setAttribute("aria-label", "End date");
+    var sdl = el("label", "dl"), edl = el("label", "dl");
+    sdl.appendChild(document.createTextNode("Start date ")); sdl.appendChild(sd);
+    edl.appendChild(document.createTextNode("End date ")); edl.appendChild(ed);
     n.maxLength = 30;
-    row.append(n, sd, ed, fieldBtn("Create project", function () {
+    row.append(n, sdl, edl, fieldBtn("Create project", function () {
       var v = n.value.trim();
       if (!v) return;
       if (st.projects.indexOf(v) < 0) st.projects.push(v);
@@ -1212,7 +1217,19 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       tx.appendChild(el("span", "n", p));
       tx.appendChild(el("span", "m", (all.length - dn) + " open · " + dn + " done"));
       var pi = (st.projectInfo || {})[p];
-      if (pi && (pi.start || pi.end)) tx.appendChild(el("span", "m", "From " + (pi.start ? shortDay(pi.start) : "start") + " to " + (pi.end ? shortDay(pi.end) : "end")));
+      tx.appendChild(el("span", "m", "Start " + (pi && pi.start ? shortDay(pi.start) : "not set") + " · End " + (pi && pi.end ? shortDay(pi.end) : "not set")));
+      var ds = inputEl("date", ""), de = inputEl("date", "");
+      ds.value = (pi && pi.start) || ""; de.value = (pi && pi.end) || "";
+      ds.setAttribute("aria-label", "Start date"); de.setAttribute("aria-label", "End date");
+      var dates = el("div", "row");
+      dates.hidden = true;
+      dates.append(ds, de, fieldBtn("Save dates", function () {
+        st.projectInfo = st.projectInfo || {};
+        st.projectInfo[p] = { start: ds.value, end: de.value };
+        save(); render();
+      }, "btn"));
+      tx.appendChild(dates);
+      act.appendChild(fieldBtn("Dates", function () { dates.hidden = !dates.hidden; }, "ghost sm"));
       tx.appendChild(bar(all.length ? dn / all.length * 100 : 0));
       act.appendChild(fieldBtn("Open", function () { view = "p:" + p; render(); }, "ghost sm"));
       var del = fieldBtn("Delete", function () {
@@ -1905,7 +1922,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       if (t) { e.preventDefault(); t.focus(); }
     }
   });
-  var cloudUser = null;
+  var cloudUser = null, recovering = false;
   function setAuthMsg(t) { $("authMsg").textContent = t; }
   function enterApp(user) {
     cloudUser = user;
@@ -1920,7 +1937,8 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     view = "overview";
     render();
     startSync();
-    showToast("Welcome, " + name + "!");
+    if (recovering) { view = "account"; render(); showToast("Set your new password below"); }
+    else showToast("Welcome, " + name + "!");
   }
   function leaveApp() {
     cloudUser = null;
@@ -1944,6 +1962,14 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       enterApp(r.data.user);
     });
   });
+  $("forgotBtn").onclick = function () {
+    var email = $("lEmail").value.trim();
+    if (!email) { setAuthMsg("Type your email above, then click Forgot password."); return; }
+    setAuthMsg("Sending reset link...");
+    sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname }).then(function (r) {
+      setAuthMsg(r.error ? r.error.message : "Check your email for a link to reset your password.");
+    });
+  };
   $("signUpBtn").onclick = function () {
     var email = $("lEmail").value.trim(), pass = $("lPass").value;
     if (!email || pass.length < 8) { setAuthMsg("Use a valid email and a password of at least 8 characters."); return; }
@@ -1959,6 +1985,9 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     p.type = show ? "text" : "password";
     this.textContent = show ? "Hide" : "Show";
   };
+  sb.auth.onAuthStateChange(function (event) {
+    if (event === "PASSWORD_RECOVERY") recovering = true;
+  });
   sb.auth.getSession().then(function (r) {
     if (r.data && r.data.session) enterApp(r.data.session.user);
   });
