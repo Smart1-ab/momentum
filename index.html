@@ -669,7 +669,7 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
           <option value="weekly">Weekly</option>
         </select>
       </label>
-      <label class="field">Due date <input type="date" id="dDue"></label>
+      
       <label class="field">Estimate (minutes) <input type="number" id="dEst" min="0" max="1440" step="5"></label>
     </div>
     <label class="field">Start at <input type="datetime-local" id="dStart"></label>
@@ -1039,18 +1039,18 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     bk.appendChild(document.createTextNode("Backlog"));
     var sp = el("span", "sp");
     var go = el("button", "btn", "Add task"); go.type = "submit";
-    r.append(pj, pr, rp, du, startLab, minsLab, bk, sp, go);
+    r.append(pj, pr, rp, startLab, minsLab, bk, sp, go);
     f.append(ti, r);
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       var raw = ti.value.trim();
       if (!raw) return;
-      var due = du.value || (view === "today" ? today() : "");
+      var due = "";
       var backlog = cb.checked || view === "backlog";
       var mv = parseInt(mins.value, 10) || 0;
       var sa = startIn.value, saMs = sa ? new Date(sa).getTime() : 0;
       var startNow = !sa || saMs <= Date.now();
-      st.tasks.unshift(blank({ title: raw, project: pj.value, priority: pr.value, repeat: rp.value, due: due || (sa ? sa.slice(0, 10) : ""), status: backlog ? "backlog" : "todo", estimate: mv, startAt: sa, started: startNow, timerEnd: startNow && mv > 0 ? (saMs || Date.now()) + mv * 60000 : 0 }));
+      st.tasks.unshift(blank({ title: raw, project: pj.value, priority: pr.value, repeat: rp.value, due: sa ? sa.slice(0, 10) : (view === "today" ? today() : ""), status: backlog ? "backlog" : "todo", estimate: mv, startAt: sa, started: startNow, timerEnd: startNow && mv > 0 ? (saMs || Date.now()) + mv * 60000 : 0 }));
       save(); render();
     });
     return f;
@@ -1985,7 +1985,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     $("dStatus").value = t.status;
     $("dPrio").value = t.priority;
     $("dRepeat").value = t.repeat;
-    $("dDue").value = t.due;
+    
     $("dEst").value = t.estimate || "";
     
     $("dStart").value = t.startAt || "";
@@ -2012,7 +2012,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       t.status = $("dStatus").value;
       t.priority = $("dPrio").value;
       t.repeat = $("dRepeat").value;
-      t.due = $("dDue").value;
+      if ($("dStart").value) t.due = $("dStart").value.slice(0, 10);
       t.estimate = Math.max(0, parseInt($("dEst").value, 10) || 0);
       
       
