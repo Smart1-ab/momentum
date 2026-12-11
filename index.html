@@ -2098,7 +2098,9 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     if (fin.length) {
       wrap.appendChild(el("h3", "sub-h", "Finished"));
       fin.forEach(function (g) {
-        wrap.appendChild(el("div", "mem", g.name + " · finished " + shortDay(fmt(new Date(g.finishedAt || Date.now())))));
+        var fr = el("div", "mem");
+        fr.append(el("span", null, g.name + " · finished " + shortDay(fmt(new Date(g.finishedAt || Date.now())))), fieldBtn("Open", function () { selGoal = g.id; render(); }, "ghost sm"));
+        wrap.appendChild(fr);
       });
     }
     return wrap;
@@ -2163,19 +2165,24 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     wrap.appendChild(sc);
 
     var all = g.steps.length > 0 && stepsDone(g) === g.steps.length;
-    var fc = card("Finish goal");
-    fc.appendChild(el("p", "mdesc", all ? "Every step is checked. You can finish this goal now." : "Check every step to unlock Finish."));
-    var fb = fieldBtn("Finish goal", function () {
-      g.finished = true;
-      g.finishedAt = Date.now();
-      recordGoal(g);
-      selGoal = null;
-      save();
-      celebrate(g.name);
-      render();
-    }, "btn");
-    fb.disabled = !all;
-    fc.appendChild(fb);
+    var fc = card(g.finished ? "Finished" : "Finish goal");
+    if (g.finished) {
+      fc.appendChild(el("p", "mdesc", "Finished on " + shortDay(fmt(new Date(g.finishedAt || Date.now()))) + ". You can still edit, check steps, or delete this goal."));
+      fc.appendChild(fieldBtn("Mark as active again", function () { g.finished = false; g.finishedAt = 0; save(); render(); }, "ghost sm"));
+    } else {
+      fc.appendChild(el("p", "mdesc", all ? "Every step is checked. You can finish this goal now." : "Check every step to unlock Finish."));
+      var fb = fieldBtn("Finish goal", function () {
+        g.finished = true;
+        g.finishedAt = Date.now();
+        recordGoal(g);
+        selGoal = null;
+        save();
+        celebrate(g.name);
+        render();
+      }, "btn");
+      fb.disabled = !all;
+      fc.appendChild(fb);
+    }
     wrap.appendChild(fc);
 
     var an = card("Analytics");
