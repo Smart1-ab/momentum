@@ -2262,7 +2262,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         b.title = it[1];
         b.appendChild(icText(it[2], it[1], "lbl"));
         if (it[0] !== "overview" && !MODS[it[0]]) {
-          b.appendChild(el("span", "cnt", String(st.tasks.filter(function (t) { return inView(t, it[0]); }).length)));
+          b.appendChild(el("span", "cnt", String(it[0] === "projects" ? shared.projects.length : st.tasks.filter(function (t) { return inView(t, it[0]); }).length)));
         }
         b.onclick = function () { view = it[0]; render(); };
         sec.appendChild(b);
