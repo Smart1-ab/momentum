@@ -1406,7 +1406,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         save(); loadShared();
       });
     }, "ghost sm danger");
-    tools.append(fieldBtn("Rename", function () { renameBox.hidden = !renameBox.hidden; }, "ghost sm"), delBtn);
+    tools.append(fieldBtn("Open", function () { selProj = p.id; view = "project"; render(); window.scrollTo({ top: 0 }); }, "ghost sm"), fieldBtn("Rename", function () { renameBox.hidden = !renameBox.hidden; }, "ghost sm"), delBtn);
     var c = card(p.name, tools);
     c.appendChild(renameBox);
     c.appendChild(el("p", "mdesc", "Start " + (p.start_date ? shortDay(p.start_date) : "not set") + " · End " + (p.end_date ? shortDay(p.end_date) : "not set")));
@@ -1443,10 +1443,22 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     }, "btn"));
     c.appendChild(addRow);
 
-    c.appendChild(el("p", "mdesc", "Assign a task from Todo"));
+    c.appendChild(el("p", "mdesc", "Tasks in this project"));
+    var nt = inputEl("text", "New task in this project"), ntRow = el("div", "row");
+    nt.maxLength = 200;
+    ntRow.append(nt, fieldBtn("Add task", function () {
+      var v = nt.value.trim();
+      if (!v) return;
+      st.tasks.unshift(blank({ title: v, project: p.name, status: "todo" }));
+      nt.value = "";
+      save(); render();
+      showToast("Task added to " + p.name);
+    }, "btn"));
+    c.appendChild(ntRow);
+    c.appendChild(el("p", "mdesc", "Assign a task in this project"));
     var pick = el("select"), who = el("select");
     pick.setAttribute("aria-label", "Task from Todo"); who.setAttribute("aria-label", "Member");
-    st.tasks.filter(function (t) { return t.status !== "done" && t.status !== "backlog"; }).sort(cmp).forEach(function (t) {
+    st.tasks.filter(function (t) { return t.project === p.name && t.status !== "done" && t.status !== "backlog"; }).sort(cmp).forEach(function (t) {
       var o = el("option", null, t.title); o.value = t.id; pick.appendChild(o);
     });
     mems.forEach(function (m) { var o = el("option", null, m.name + " (" + m.email + ")"); o.value = m.email; who.appendChild(o); });
@@ -1475,6 +1487,78 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     if (!mineP.length) c.appendChild(el("div", "empty", "No tasks assigned to you in this project yet."));
     mineP.forEach(function (x) { c.appendChild(assignedRow(x, false)); });
     return c;
+  }
+  var selProj = null;
+  function progressBlock(done, doing, todo) {
+    var total = done + doing + todo || 1;
+    var stack = el("div", "pstack");
+    [["seg-done", done], ["seg-doing", doing], ["seg-todo", todo]].forEach(function (s) {
+      var seg = el("div", "pseg " + s[0]);
+      seg.style.width = (s[1] / total * 100) + "%";
+      stack.appendChild(seg);
+    });
+    var legend = el("div", "plegend");
+    [["seg-done", "Done", done], ["seg-doing", "In progress", doing], ["seg-todo", "Yet to start", todo]].forEach(function (s) {
+      var item = el("span", "pitem-l");
+      item.appendChild(el("i", "pdot-l " + s[0]));
+      item.appendChild(document.createTextNode(s[1] + " " + s[2]));
+      legend.appendChild(item);
+    });
+    var box = el("div");
+    box.append(stack, legend);
+    return box;
+  }
+  function renderProjectDetail() {
+    var wrap = el("div", "stack");
+    wrap.appendChild(fieldBtn("Back to projects", function () { view = "projects"; render(); }, "ghost sm"));
+    var p = shared.projects.filter(function (x) { return x.id === selProj; })[0];
+    if (!p) { wrap.appendChild(el("div", "empty", "Project not found.")); return wrap; }
+    var owner = !!cloudUser && p.owner_id === cloudUser.id;
+    var tasks = owner ? st.tasks.filter(function (t) { return t.project === p.name; }) : [];
+    var tDone = tasks.filter(function (t) { return t.status === "done"; }).length;
+    var tDoing = tasks.filter(function (t) { return t.status === "doing"; }).length;
+    var assigned = shared.tasks.filter(function (x) { return x.project_id === p.id; });
+    var aDone = assigned.filter(function (x) { return x.status === "done"; }).length;
+    var aDoing = assigned.filter(function (x) { return x.status === "doing"; }).length;
+    var mems = shared.members.filter(function (m) { return m.project_id === p.id; });
+    var tiles = [statTile(assigned.length, "Assigned tasks"), statTile(aDone, "Assigned done"), statTile(mems.length, "Members")];
+    if (owner) tiles.unshift(statTile(tasks.length, "Project tasks"));
+    wrap.appendChild(grid("g4", tiles));
+
+    var c = card(p.name);
+    c.appendChild(el("p", "mdesc", "Start " + (p.start_date ? shortDay(p.start_date) : "not set") + " · End " + (p.end_date ? shortDay(p.end_date) : "not set")));
+    if (owner) {
+      c.appendChild(el("p", "mdesc", "All tasks in this project"));
+      c.appendChild(progressBlock(tDone, tDoing, tasks.length - tDone - tDoing));
+      c.appendChild(el("p", "mdesc", (tasks.length ? Math.round(tDone / tasks.length * 100) : 0) + "% of project tasks are done"));
+    }
+    if (assigned.length) {
+      c.appendChild(el("p", "mdesc", "Assigned tasks"));
+      c.appendChild(progressBlock(aDone, aDoing, assigned.length - aDone - aDoing));
+      c.appendChild(el("p", "mdesc", (assigned.length ? Math.round(aDone / assigned.length * 100) : 0) + "% of assigned tasks are done"));
+    }
+    wrap.appendChild(c);
+
+    if (owner) {
+      var lc = card("Tasks in this project");
+      if (!tasks.length) lc.appendChild(el("div", "empty", "No tasks in this project yet."));
+      tasks.forEach(function (t) {
+        var r = el("div", "task" + (t.status === "done" ? " done" : "")), main = el("div", "main");
+        main.appendChild(el("div", "title", t.title));
+        r.append(main, statusSelect(t.status, function (v) {
+          if (v === "done") { if (t.status !== "done") toggle(t.id); }
+          else { t.status = v; t.completedAt = 0; save(); render(); }
+        }));
+        lc.appendChild(r);
+      });
+      wrap.appendChild(lc);
+    }
+
+    var ac = card("Assigned people");
+    if (!assigned.length) ac.appendChild(el("div", "empty", "No tasks have been assigned in this project yet."));
+    assigned.forEach(function (x) { ac.appendChild(assignedRow(x, true)); });
+    wrap.appendChild(ac);
+    return wrap;
   }
   function renderProjects() {
     var wrap = el("div", "stack");
@@ -2156,6 +2240,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   function titleOf(v) {
     if (v.indexOf("p:") === 0) return v.slice(2);
     if (v === "account") return "Account";
+    if (v === "project") { var sp = shared.projects.filter(function (x) { return x.id === selProj; })[0]; return sp ? sp.name : "Project"; }
     var extra = { open: "Open tasks", overdue: "Overdue", duetoday: "Due today" };
     if (extra[v]) return extra[v];
     var out = "";
@@ -2209,6 +2294,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     else if (view === "planner") v.appendChild(dashPlanner());
     else if (view === "goals") v.appendChild(dashGoals());
     else if (view === "finance") v.appendChild(dashFinance());
+    else if (view === "project") v.appendChild(renderProjectDetail());
     else if (view === "reading") v.appendChild(dashReading());
     else if (view === "projects") v.appendChild(renderProjects());
     else if (view === "account") v.appendChild(renderAccount());
