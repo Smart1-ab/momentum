@@ -704,7 +704,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   var PRIO = { low: 1, normal: 2, high: 3 }, PL = { low: "Low", normal: "Medium", high: "High" };
   var NAV = [
     ["Tasks", [["overview", "Overview", "grid"], ["today", "Todo", "sun"], ["upcoming", "Upcoming", "arrow"], ["starred", "Starred", "star"], ["backlog", "Backlog", "archive"], ["done", "Completed", "done"]]],
-    ["Planning", [["planner", "Planner", "planner"], ["goals", "Goals", "target"]]],
+    ["Planning", [["planner", "Planner", "planner"], ["goals", "Goals", "target"], ["reading", "Reading", "book"]]],
     ["Workspace", [["projects", "Projects", "folder"]]],
     ["Money", [["finance", "Finance", "wallet"]]]
   ];
@@ -713,9 +713,9 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     today: "Due today and overdue", upcoming: "Scheduled for later", reminders: "Tasks with a reminder time",
     starred: "Tasks you marked as important", backlog: "Parked for later", done: "Completed tasks",
     planner: "Plan your week, one day at a time", goals: "Track what you are working towards",
-    finance: "Income, expenses, budgets and savings", open: "All tasks that are not done yet", overdue: "Tasks past their due date", duetoday: "Tasks due today", projects: "Create projects and track their tasks", account: "Profile, data and sign-in"
+    finance: "Income, expenses, budgets and savings", reading: "Track the books you are reading", open: "All tasks that are not done yet", overdue: "Tasks past their due date", duetoday: "Tasks due today", projects: "Create projects and track their tasks", account: "Profile, data and sign-in"
   };
-  var MODS = { planner: 1, goals: 1, finance: 1 };
+  var MODS = { planner: 1, goals: 1, finance: 1, reading: 1 };
   var DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
   var IC = {
     check: ["M20 6L9 17l-5-5"], plus: ["M12 5v14", "M5 12h14"], minus: ["M5 12h14"], x: ["M18 6L6 18", "M6 6l12 12"],
@@ -735,7 +735,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     habit: ["M12 2c2 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3 0-5 0-7z"],
     grid: ["M3 3h7v7H3z", "M14 3h7v7h-7z", "M3 14h7v7H3z", "M14 14h7v7h-7z"],
     panel: ["M3 4h18v16H3z", "M9 4v16"], user: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"],
-    dots: ["M5 12h.01", "M12 12h.01", "M19 12h.01"], folder: ["M3 6h7l2 2h9v11H3z"], chevL: ["M15 18l-6-6 6-6"], chevR: ["M9 18l6-6-6-6"]
+    dots: ["M5 12h.01", "M12 12h.01", "M19 12h.01"], book: ["M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z", "M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"], folder: ["M3 6h7l2 2h9v11H3z"], chevL: ["M15 18l-6-6 6-6"], chevR: ["M9 18l6-6-6-6"]
   };
 
   var st = load();
@@ -845,7 +845,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY));
-      if (s && Array.isArray(s.tasks)) return { tasks: s.tasks, projects: s.projects || [], goals: s.goals || [], savings: s.savings || [], habits: s.habits || [], transactions: s.transactions || [], budgets: s.budgets || [], settings: s.settings || { theme: "dark", currency: "USD" }, updated: s.updated || 0, projectInfo: s.projectInfo || {} };
+      if (s && Array.isArray(s.tasks)) return { tasks: s.tasks, projects: s.projects || [], goals: s.goals || [], savings: s.savings || [], habits: s.habits || [], transactions: s.transactions || [], budgets: s.budgets || [], settings: s.settings || { theme: "dark", currency: "USD" }, updated: s.updated || 0, projectInfo: s.projectInfo || {}, books: s.books || [] };
     } catch (e) {}
     var tasks = [];
     try {
@@ -1346,7 +1346,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     });
   }
   function normalize(d) {
-    return Object.assign({ tasks: [], projects: [], goals: [], savings: [], habits: [], transactions: [], budgets: [], settings: { theme: "dark", currency: "USD" }, updated: 0, projectInfo: {} }, d);
+    return Object.assign({ tasks: [], projects: [], goals: [], savings: [], habits: [], transactions: [], budgets: [], settings: { theme: "dark", currency: "USD" }, updated: 0, projectInfo: {}, books: [] }, d);
   }
   function setSync(t, bad) {
     var s = $("syncMsg");
@@ -1540,6 +1540,62 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     t.onclick = function () { view = v; render(); window.scrollTo({ top: 0 }); };
     return t;
   }
+  function bookDays(b) { return Math.ceil(Math.max(0, b.total - b.read) / (b.perDay || 1)); }
+  function dashReading() {
+    st.books = st.books || [];
+    var t0 = today();
+    var reading = st.books.filter(function (b) { return b.read < b.total; });
+    var finished = st.books.filter(function (b) { return b.read >= b.total; }).length;
+    var pagesToday = st.books.reduce(function (a, b) { return a + ((b.logs && b.logs[t0]) || 0); }, 0);
+    var totalRead = st.books.reduce(function (a, b) { return a + b.read; }, 0);
+    var wrap = el("div", "stack");
+    wrap.appendChild(grid("g4", [statTile(reading.length, "Reading now"), statTile(pagesToday, "Pages today"), statTile(finished, "Finished"), statTile(totalRead, "Total pages read")]));
+
+    var form = card("New book");
+    var title = inputEl("text", "Book title"), total = inputEl("number", "Total pages"), perDay = inputEl("number", "Pages per day"), inDays = inputEl("number", "Or finish in (days)");
+    total.min = perDay.min = inDays.min = "1";
+    var row = el("div", "row");
+    row.append(title, total, perDay, inDays, fieldBtn("Add book", function () {
+      var name = title.value.trim(), tp = +total.value;
+      if (!name || !(tp > 0)) return;
+      var pp = +perDay.value || (+inDays.value > 0 ? Math.ceil(tp / +inDays.value) : 0);
+      if (!(pp > 0)) return;
+      st.books.unshift({ id: uid(), title: name, total: tp, read: 0, perDay: pp, logs: {} });
+      save(); render();
+    }, "btn"));
+    form.appendChild(row);
+    wrap.appendChild(form);
+
+    if (!st.books.length) wrap.appendChild(el("div", "empty", "No books yet. Add the book you are reading above."));
+    var list = el("div", "gcard-grid");
+    st.books.forEach(function (b) {
+      var c = el("div", "gcard"), tx = el("div", "gtext"), act = el("div", "acts");
+      var isDone = b.read >= b.total, dl = bookDays(b);
+      tx.appendChild(el("span", "n", b.title));
+      tx.appendChild(el("span", "m", b.read + " of " + b.total + " pages"));
+      tx.appendChild(bar(b.read / b.total * 100));
+      tx.appendChild(el("span", "m", isDone ? "Finished" : dl + " days left at " + b.perDay + " pages a day · finish by " + shortDay(addDays(t0, dl))));
+      var log = inputEl("number", "Pages read today");
+      log.min = "1";
+      log.setAttribute("aria-label", "Pages read today");
+      act.appendChild(log);
+      act.appendChild(fieldBtn("Log pages", function () {
+        var n = +log.value;
+        if (!(n > 0)) return;
+        b.read = Math.min(b.total, b.read + n);
+        b.logs = b.logs || {};
+        b.logs[t0] = (b.logs[t0] || 0) + n;
+        save(); render();
+      }, "btn"));
+      act.appendChild(iconBtn("x", function () { st.books = removeById(st.books, b.id); save(); render(); }, "Delete book", "del"));
+      tx.appendChild(act);
+      c.appendChild(tx);
+      list.appendChild(c);
+    });
+    wrap.appendChild(list);
+    return wrap;
+  }
+
   function renderOverview() {
     var t0 = today(), open = st.tasks.filter(function (t) { return t.status !== "done"; });
     var dueToday = open.filter(function (t) { return t.due === t0; }).length;
@@ -1672,8 +1728,8 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   /* ---------- finance ---------- */
   /* ---------- money tracking ---------- */
-  var CATS_OUT = ["Food", "Transport", "Bills", "Shopping", "Health", "Fun", "Other"];
-  var CATS_IN = ["Salary", "Freelance", "Gift", "Other"];
+  var CATS_OUT = ["Food", "Groceries", "Transport", "Fuel", "Rent", "Utilities", "Internet and phone", "Health", "Medicine", "Education", "Shopping", "Clothing", "Personal care", "Entertainment", "Travel", "Gifts", "Insurance", "Debt payment", "Savings", "Other"];
+  var CATS_IN = ["Salary", "Business", "Freelance", "Investment", "Rental income", "Allowance", "Bonus", "Refund", "Gift", "Other"];
   function money(n) {
     var cur = (st.settings && st.settings.currency) || "USD";
     try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).format(n); }
@@ -1943,6 +1999,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     else if (view === "planner") v.appendChild(dashPlanner());
     else if (view === "goals") v.appendChild(dashGoals());
     else if (view === "finance") v.appendChild(dashFinance());
+    else if (view === "reading") v.appendChild(dashReading());
     else if (view === "projects") v.appendChild(renderProjects());
     else if (view === "account") v.appendChild(renderAccount());
     
