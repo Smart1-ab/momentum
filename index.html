@@ -555,6 +555,14 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
 .stat-sel { font-size: 12px; padding: 5px 8px; border-radius: 8px; }
 .mem { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .icon-b.on { color: var(--gold); }
+.hbars { display: flex; align-items: flex-end; gap: 4px; height: 90px; margin-top: 8px; }
+.hbar { flex: 1; background: var(--gold); border-radius: 4px 4px 0 0; min-height: 4px; }
+.celebrate { position: fixed; inset: 0; z-index: 80; overflow: hidden; pointer-events: none; background: rgba(255, 250, 240, .12); }
+.cel-msg { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px 28px; text-align: center; box-shadow: 0 20px 50px rgba(60, 45, 10, .25); max-width: 88vw; }
+.cel-msg h2 { margin: 0 0 6px; font-size: 24px; }
+.cel-flower { position: absolute; top: -60px; animation-name: petalfall; animation-duration: var(--d); animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes petalfall { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(115vh) rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cel-flower { animation-duration: 20s; } }
 </style>
 </head>
 <body>
@@ -1181,8 +1189,8 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var s = addDays(today(), -dow), e = addDays(s, 6);
     var week = st.tasks.filter(function (t) { return t.due && t.due >= s && t.due <= e; });
     var weekDone = week.filter(function (t) { return t.status === "done"; }).length;
-    var gDone = st.goals.filter(function (g) { return g.current >= g.target; }).length;
-    var gAvg = st.goals.length ? st.goals.reduce(function (a, g) { return a + Math.min(100, g.current / g.target * 100); }, 0) / st.goals.length : 0;
+    var gDone = st.goals.filter(function (g) { return g.finished; }).length;
+    var gAvg = st.goals.length ? st.goals.reduce(function (a, g) { return a + stepsPct(g); }, 0) / st.goals.length : 0;
     var saved = st.savings.reduce(function (a, g) { return a + g.saved; }, 0);
     var target = st.savings.reduce(function (a, g) { return a + g.target; }, 0);
     var hDone = st.habits.filter(function (h) { return h.dates.indexOf(today()) > -1; }).length;
@@ -1971,7 +1979,246 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   }
 
   /* ---------- goals ---------- */
+  /* ---------- goals: what you want to achieve, steps, analytics, finish ---------- */
+  var selGoal = null;
+  function goalKey(period) {
+    if (period === "daily") return today();
+    if (period === "weekly") { var d = dayOf(today()); return addDays(today(), -((d.getDay() + 6) % 7)); }
+    return today().slice(0, 4);
+  }
+  function normGoal(g) {
+    var map = { day: "daily", week: "weekly", month: "yearly", year: "yearly" };
+    g.period = map[g.period] || g.period || "daily";
+    g.steps = g.steps || [];
+    g.history = g.history || {};
+    g.years = g.years || 1;
+    g.created = g.created || Date.now();
+    g.finished = !!g.finished;
+    if (g.period !== "yearly") {
+      var k = goalKey(g.period);
+      if (g.key !== k) { g.key = k; g.steps.forEach(function (s) { s.done = false; }); }
+    }
+    return g;
+  }
+  function stepsDone(g) { return (g.steps || []).filter(function (s) { return s.done; }).length; }
+  function stepsPct(g) { var n = (g.steps || []).length; return n ? Math.round(stepsDone(g) / n * 100) : 0; }
+  function recordGoal(g) { g.history = g.history || {}; g.history[today()] = stepsPct(g); }
+  function yearEnd(g) { var s = dayOf(fmt(new Date(g.created))); return fmt(new Date(s.getFullYear() + g.years, s.getMonth(), s.getDate())); }
+  function streakDays(g) {
+    var n = 0;
+    for (var k = 0; k < 366; k++) {
+      var v = (g.history || {})[addDays(today(), -k)] || 0;
+      if (v >= 100) n++; else if (k > 0) break;
+    }
+    return n;
+  }
+  function periodLabel(g) {
+    if (g.period === "yearly") return "Yearly · " + g.years + (g.years > 1 ? " years" : " year");
+    return g.period === "weekly" ? "Weekly" : "Daily";
+  }
+  function goalPeriodSelect(value) {
+    var per = el("select");
+    per.setAttribute("aria-label", "Plan type");
+    [["daily", "Daily"], ["weekly", "Weekly"], ["yearly", "Yearly"]].forEach(function (p) {
+      var o = el("option", null, p[1]); o.value = p[0]; per.appendChild(o);
+    });
+    per.value = value || "daily";
+    return per;
+  }
+  function celebrate(name) {
+    var ns = "http://www.w3.org/2000/svg";
+    var o = el("div", "celebrate");
+    var msg = el("div", "cel-msg");
+    msg.appendChild(el("h2", null, "Goal completed"));
+    msg.appendChild(el("p", "mdesc", "Well done, " + name + ". Enjoy this win."));
+    o.appendChild(msg);
+    var colors = ["#f9a8d4", "#fde68a", "#fca5a5", "#c4b5fd", "#86efac", "#fdba74"];
+    for (var i = 0; i < 60; i++) {
+      var f = document.createElementNS(ns, "svg");
+      f.setAttribute("viewBox", "0 0 40 40");
+      f.setAttribute("class", "cel-flower");
+      var col = colors[i % colors.length], size = 22 + Math.random() * 24;
+      f.style.left = (Math.random() * 100) + "%";
+      f.style.width = size + "px";
+      f.style.height = size + "px";
+      f.style.setProperty("--d", (6 + Math.random() * 6) + "s");
+      f.style.animationDelay = (-Math.random() * 12) + "s";
+      [[20, 10], [30, 20], [20, 30], [10, 20], [13, 13], [27, 13], [27, 27], [13, 27]].forEach(function (p) {
+        var c = document.createElementNS(ns, "circle");
+        c.setAttribute("cx", p[0]); c.setAttribute("cy", p[1]); c.setAttribute("r", 7);
+        c.setAttribute("fill", col);
+        f.appendChild(c);
+      });
+      var core = document.createElementNS(ns, "circle");
+      core.setAttribute("cx", 20); core.setAttribute("cy", 20); core.setAttribute("r", 5); core.setAttribute("fill", "#c9a13b");
+      f.appendChild(core);
+      o.appendChild(f);
+    }
+    document.body.appendChild(o);
+    setTimeout(function () { o.remove(); }, 20000);
+  }
+  function renderGoalsList() {
+    var wrap = el("div", "stack");
+    var f = card("New goal");
+    var name = inputEl("text", "What do you want to achieve?");
+    name.maxLength = 120;
+    var per = goalPeriodSelect("daily");
+    var years = inputEl("number", "Years");
+    years.min = "1"; years.max = "50"; years.value = "1";
+    var yWrap = el("label", "dl");
+    yWrap.append("How many years ", years);
+    function syncY() { yWrap.hidden = per.value !== "yearly"; }
+    per.onchange = syncY; syncY();
+    var row = el("div", "row");
+    row.append(name, per, yWrap, fieldBtn("Add goal", function () {
+      var v = name.value.trim();
+      if (!v) return;
+      st.goals.unshift(normGoal({ id: uid(), name: v, period: per.value, years: per.value === "yearly" ? (+years.value || 1) : 1, steps: [], history: {}, created: Date.now() }));
+      save(); render();
+    }, "btn"));
+    f.appendChild(row);
+    wrap.appendChild(f);
+
+    var active = st.goals.filter(function (g) { return !g.finished; });
+    var fin = st.goals.filter(function (g) { return g.finished; });
+    wrap.appendChild(el("h3", "sub-h", "Active goals"));
+    if (!active.length) wrap.appendChild(el("div", "empty", "No active goals. Add one above."));
+    var cards = el("div", "gcard-grid");
+    active.forEach(function (g) {
+      var c = el("div", "gcard"), tx = el("div", "gtext");
+      tx.appendChild(el("span", "n", g.name));
+      tx.appendChild(el("span", "m", periodLabel(g)));
+      tx.appendChild(bar(stepsPct(g)));
+      tx.appendChild(el("span", "m", stepsDone(g) + " of " + (g.steps || []).length + " steps done"));
+      tx.appendChild(fieldBtn("Open", function () { selGoal = g.id; render(); }, "ghost sm"));
+      c.appendChild(tx);
+      cards.appendChild(c);
+    });
+    wrap.appendChild(cards);
+    if (fin.length) {
+      wrap.appendChild(el("h3", "sub-h", "Finished"));
+      fin.forEach(function (g) {
+        wrap.appendChild(el("div", "mem", g.name + " · finished " + shortDay(fmt(new Date(g.finishedAt || Date.now())))));
+      });
+    }
+    return wrap;
+  }
+  function renderGoalDetail(g) {
+    var wrap = el("div", "stack");
+    wrap.appendChild(fieldBtn("Back to goals", function () { selGoal = null; render(); }, "ghost sm"));
+
+    var ec = card("Goal");
+    var name = inputEl("text", "Goal name");
+    name.value = g.name; name.maxLength = 120;
+    var per = goalPeriodSelect(g.period);
+    var years = inputEl("number", "Years");
+    years.min = "1"; years.max = "50"; years.value = g.years || 1;
+    var yWrap = el("label", "dl");
+    yWrap.append("How many years ", years);
+    function syncY() { yWrap.hidden = per.value !== "yearly"; }
+    per.onchange = syncY; syncY();
+    var er = el("div", "row");
+    er.append(name, per, yWrap, fieldBtn("Save changes", function () {
+      var v = name.value.trim();
+      if (!v) return;
+      if (per.value !== g.period) g.key = "";
+      g.name = v;
+      g.period = per.value;
+      g.years = per.value === "yearly" ? (+years.value || 1) : 1;
+      normGoal(g);
+      save(); render();
+      showToast("Goal saved");
+    }, "btn"));
+    ec.appendChild(er);
+    var del = fieldBtn("Delete goal", function () {
+      if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Confirm delete"; return; }
+      st.goals = removeById(st.goals, g.id);
+      selGoal = null; save(); render();
+    }, "ghost sm danger");
+    ec.appendChild(del);
+    wrap.appendChild(ec);
+
+    var sc = card("Steps to finish");
+    sc.appendChild(el("p", "mdesc", "List what needs to happen. Check each step as you complete it. The goal can be finished once every step is checked."));
+    if (!g.steps.length) sc.appendChild(el("div", "empty", "No steps yet. Add the first one below."));
+    g.steps.forEach(function (s, i) {
+      var r = el("div", "task" + (s.done ? " done" : "")), main = el("div", "main");
+      var cb = inputEl("checkbox", "");
+      cb.type = "checkbox"; cb.checked = !!s.done;
+      cb.setAttribute("aria-label", "Step done");
+      cb.onchange = function () { s.done = cb.checked; recordGoal(g); save(); render(); };
+      main.appendChild(el("div", "title", s.text));
+      r.append(cb, main, iconBtn("x", function () { g.steps.splice(i, 1); recordGoal(g); save(); render(); }, "Remove step", "del"));
+      sc.appendChild(r);
+    });
+    var addRow = el("div", "row"), stepIn = inputEl("text", "Add a step, e.g. Gather the documents");
+    stepIn.maxLength = 200;
+    addRow.append(stepIn, fieldBtn("Add step", function () {
+      var v = stepIn.value.trim();
+      if (!v) return;
+      g.steps.push({ id: uid(), text: v, done: false });
+      recordGoal(g); save(); render();
+    }, "btn"));
+    sc.appendChild(addRow);
+    wrap.appendChild(sc);
+
+    var all = g.steps.length > 0 && stepsDone(g) === g.steps.length;
+    var fc = card("Finish goal");
+    fc.appendChild(el("p", "mdesc", all ? "Every step is checked. You can finish this goal now." : "Check every step to unlock Finish."));
+    var fb = fieldBtn("Finish goal", function () {
+      g.finished = true;
+      g.finishedAt = Date.now();
+      recordGoal(g);
+      selGoal = null;
+      save();
+      celebrate(g.name);
+      render();
+    }, "btn");
+    fb.disabled = !all;
+    fc.appendChild(fb);
+    wrap.appendChild(fc);
+
+    var an = card("Analytics");
+    var pct = stepsPct(g), days = Math.max(0, Math.floor((Date.now() - g.created) / 86400000));
+    an.appendChild(bar(pct));
+    an.appendChild(el("p", "mdesc", pct + "% complete · " + stepsDone(g) + " of " + g.steps.length + " steps"));
+    var left = g.steps.filter(function (s) { return !s.done; });
+    if (left.length) {
+      an.appendChild(el("p", "mdesc", "Still to do"));
+      left.forEach(function (s) { an.appendChild(el("div", "mem", s.text)); });
+    }
+    an.appendChild(el("p", "mdesc", "Started " + shortDay(fmt(new Date(g.created))) + " · " + days + " days ago"));
+    if (g.period === "yearly") {
+      var used = Math.min(100, Math.round(days / ((g.years || 1) * 365.25) * 100));
+      an.appendChild(el("p", "mdesc", "Plan: " + g.years + (g.years > 1 ? " years" : " year") + " · ends " + shortDay(yearEnd(g))));
+      an.appendChild(el("p", "mdesc", "Time used " + used + "% · progress " + pct + "% · " + (pct >= used ? "On track" : "Behind")));
+    } else {
+      an.appendChild(el("p", "mdesc", "Current streak: " + streakDays(g) + " day(s) at 100%"));
+    }
+    an.appendChild(el("p", "mdesc", "Last 14 days"));
+    var hist = el("div", "hbars");
+    for (var k = 13; k >= 0; k--) {
+      var ds = addDays(today(), -k), v = (g.history || {})[ds] || 0;
+      var b = el("div", "hbar");
+      b.style.height = Math.max(4, v) + "%";
+      b.title = shortDay(ds) + ": " + v + "%";
+      hist.appendChild(b);
+    }
+    an.appendChild(hist);
+    wrap.appendChild(an);
+    return wrap;
+  }
   function dashGoals() {
+    st.goals = st.goals || [];
+    st.goals.forEach(normGoal);
+    if (selGoal) {
+      var g = st.goals.filter(function (x) { return x.id === selGoal; })[0];
+      if (g) return renderGoalDetail(g);
+      selGoal = null;
+    }
+    return renderGoalsList();
+  }
+  function dashGoalsOld() {
     st.goals.forEach(function (g) {
       var k = periodKey(g.period || "month");
       if (g.key !== k) { g.key = k; g.current = 0; g.period = g.period || "month"; }
