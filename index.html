@@ -551,6 +551,10 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
 .pdot-l.seg-doing { background: #5b8fd6; }
 .pdot-l.seg-todo { background: #b9a77f; }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+.sub-h { font-size: 15px; font-weight: 700; margin: 18px 0 8px; letter-spacing: -.01em; }
+.stat-sel { font-size: 12px; padding: 5px 8px; border-radius: 8px; }
+.mem { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.icon-b.on { color: var(--gold); }
 </style>
 </head>
 <body>
@@ -1109,7 +1113,10 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       }, t.status === "backlog" ? "Move to today" : "Move to backlog"));
     }
     
-    if (t.status !== "done") acts.appendChild(iconBtn(t.status === "doing" ? "pause" : "play", function () { t.status = t.status === "doing" ? "todo" : "doing"; save(); render(); }, t.status === "doing" ? "Pause" : "Start"));
+    acts.appendChild(statusSelect(t.status, function (v) {
+      if (v === "done") { if (t.status !== "done") toggle(t.id); }
+      else { t.status = v; t.completedAt = 0; save(); render(); }
+    }));
     acts.appendChild(iconBtn("star", function () { t.starred = !t.starred; save(); render(); }, "Star", t.starred ? "on" : ""));
     acts.appendChild(iconBtn("copy", function () { duplicate(t); }, "Duplicate"));
     acts.appendChild(iconBtn("pencil", function () { openEdit(t.id); }, "Edit"));
@@ -1299,66 +1306,187 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     if (p === "year") return today().slice(0, 4);
     return today().slice(0, 7);
   }
+  var shared = { projects: [], members: [], tasks: [], sig: "" };
+  function me() { return cloudUser ? (cloudUser.email || "").toLowerCase() : ""; }
+  function loadShared() {
+    if (!cloudUser) return;
+    Promise.all([sb.from("projects").select("*"), sb.from("project_members").select("*"), sb.from("project_tasks").select("*")]).then(function (r) {
+      var err = r[0].error || r[1].error || r[2].error;
+      if (err) { setSync("Shared projects: " + err.message, true); return; }
+      var data = { projects: r[0].data || [], members: r[1].data || [], tasks: r[2].data || [] };
+      var sig = JSON.stringify(data);
+      if (sig === shared.sig) return;
+      shared.sig = sig;
+      shared.projects = data.projects; shared.members = data.members; shared.tasks = data.tasks;
+      render();
+    });
+  }
+  function statusSelect(current, onChange) {
+    var s = el("select", "stat-sel");
+    s.setAttribute("aria-label", "Status");
+    [["todo", "Yet to start"], ["doing", "In progress"], ["done", "Done"]].forEach(function (o) {
+      var op = el("option", null, o[1]); op.value = o[0]; s.appendChild(op);
+    });
+    s.value = current === "backlog" ? "todo" : current;
+    s.onchange = function () { onChange(s.value); };
+    return s;
+  }
+  function setSharedStatus(x, v) {
+    x.status = v;
+    render();
+    sb.from("project_tasks").update({ status: v, updated_at: Date.now() }).eq("id", x.id).then(function (r) {
+      if (r.error) showToast("Could not update: " + r.error.message);
+      loadShared();
+    });
+  }
+  function assignedRow(x, showWho) {
+    var r = el("div", "task" + (x.status === "done" ? " done" : "")), main = el("div", "main");
+    main.appendChild(el("div", "title", x.title));
+    var info = [];
+    var proj = shared.projects.filter(function (p) { return p.id === x.project_id; })[0];
+    if (proj) info.push(proj.name);
+    if (showWho) {
+      var mem = shared.members.filter(function (m) { return m.email === x.assignee_email; })[0];
+      info.push("Assigned to " + (mem ? mem.name : x.assignee_email));
+    }
+    if (x.due_date) info.push("Due " + shortDay(x.due_date));
+    main.appendChild(el("div", "meta", info.join(" · ")));
+    r.append(main, statusSelect(x.status, function (v) { setSharedStatus(x, v); }));
+    return r;
+  }
+  function assignedCard() {
+    var c = card("Assigned to you");
+    var mineT = shared.tasks.filter(function (x) { return (x.assignee_email || "").toLowerCase() === me() && x.status !== "done"; });
+    if (!mineT.length) c.appendChild(el("div", "empty", "No tasks assigned to you right now."));
+    mineT.forEach(function (x) { c.appendChild(assignedRow(x, false)); });
+    return c;
+  }
+  function ownedCard(p) {
+    var tools = el("div", "acts"), renameBox = el("div", "row");
+    renameBox.hidden = true;
+    var rn = inputEl("text", "New name"); rn.value = p.name; rn.maxLength = 30;
+    renameBox.append(rn, fieldBtn("Save name", function () {
+      var v = rn.value.trim(), old = p.name;
+      if (!v || v === old) { renameBox.hidden = true; return; }
+      sb.from("projects").update({ name: v }).eq("id", p.id).then(function (r) {
+        if (r.error) { showToast("Could not rename: " + r.error.message); return; }
+        st.tasks.forEach(function (t) { if (t.project === old) t.project = v; });
+        st.projects = st.projects.map(function (x) { return x === old ? v : x; });
+        save(); loadShared();
+      });
+    }, "btn"));
+    var delBtn = fieldBtn("Delete", function () {
+      if (delBtn.dataset.armed !== "1") { delBtn.dataset.armed = "1"; delBtn.textContent = "Confirm delete"; return; }
+      sb.from("projects").delete().eq("id", p.id).then(function (r) {
+        if (r.error) { showToast(r.error.message); return; }
+        st.tasks.forEach(function (t) { if (t.project === p.name) t.project = ""; });
+        st.projects = st.projects.filter(function (x) { return x !== p.name; });
+        save(); loadShared();
+      });
+    }, "ghost sm danger");
+    tools.append(fieldBtn("Rename", function () { renameBox.hidden = !renameBox.hidden; }, "ghost sm"), delBtn);
+    var c = card(p.name, tools);
+    c.appendChild(renameBox);
+    c.appendChild(el("p", "mdesc", "Start " + (p.start_date ? shortDay(p.start_date) : "not set") + " · End " + (p.end_date ? shortDay(p.end_date) : "not set")));
+
+    var mems = shared.members.filter(function (m) { return m.project_id === p.id; });
+    c.appendChild(el("p", "mdesc", "Members"));
+    if (!mems.length) c.appendChild(el("div", "mdesc", "No members yet."));
+    mems.forEach(function (m) {
+      var r = el("div", "mem");
+      r.append(el("span", null, m.name + " · " + m.email), iconBtn("x", function () {
+        sb.from("project_members").delete().eq("project_id", p.id).eq("email", m.email).then(function (r2) {
+          if (r2.error) showToast(r2.error.message);
+          loadShared();
+        });
+      }, "Remove member", "del"));
+      c.appendChild(r);
+    });
+    var em = inputEl("email", "Member email"), mn = inputEl("text", "Name exactly as on their account");
+    em.setAttribute("aria-label", "Member email"); mn.setAttribute("aria-label", "Member name");
+    var addRow = el("div", "row");
+    addRow.append(em, mn, fieldBtn("Add member", function () {
+      var e = em.value.trim().toLowerCase(), nm = mn.value.trim();
+      if (!e || !nm) { showToast("Enter the member's email and name."); return; }
+      sb.rpc("check_member", { p_email: e, p_name: nm }).then(function (r) {
+        if (r.error) { showToast(r.error.message); return; }
+        if (r.data !== true) { showToast("No account matches that email and name. Check the spelling exactly as they registered."); return; }
+        sb.from("project_members").insert({ project_id: p.id, email: e, name: nm }).then(function (r2) {
+          if (r2.error) { showToast(r2.error.message); return; }
+          em.value = ""; mn.value = "";
+          showToast("Member added");
+          loadShared();
+        });
+      });
+    }, "btn"));
+    c.appendChild(addRow);
+
+    c.appendChild(el("p", "mdesc", "Assign a task from Todo"));
+    var pick = el("select"), who = el("select");
+    pick.setAttribute("aria-label", "Task from Todo"); who.setAttribute("aria-label", "Member");
+    st.tasks.filter(function (t) { return t.status !== "done" && t.status !== "backlog"; }).sort(cmp).forEach(function (t) {
+      var o = el("option", null, t.title); o.value = t.id; pick.appendChild(o);
+    });
+    mems.forEach(function (m) { var o = el("option", null, m.name + " (" + m.email + ")"); o.value = m.email; who.appendChild(o); });
+    var asg = el("div", "row");
+    asg.append(pick, who, fieldBtn("Assign", function () {
+      if (!mems.length) { showToast("Add a member first."); return; }
+      var t = find(pick.value);
+      if (!t || !who.value) { showToast("Choose a task and a member."); return; }
+      sb.from("project_tasks").insert({ id: uid(), project_id: p.id, title: t.title, status: t.status === "doing" ? "doing" : "todo", assignee_email: who.value, due_date: t.due || null, updated_at: Date.now() }).then(function (r) {
+        if (r.error) { showToast(r.error.message); return; }
+        t.project = p.name;
+        save(); loadShared();
+        showToast("Task assigned");
+      });
+    }, "btn"));
+    c.appendChild(asg);
+
+    var assigned = shared.tasks.filter(function (x) { return x.project_id === p.id; });
+    assigned.forEach(function (x) { c.appendChild(assignedRow(x, true)); });
+    return c;
+  }
+  function sharedCard(p) {
+    var c = card(p.name);
+    c.appendChild(el("p", "mdesc", "Shared with you"));
+    var mineP = shared.tasks.filter(function (x) { return x.project_id === p.id && (x.assignee_email || "").toLowerCase() === me(); });
+    if (!mineP.length) c.appendChild(el("div", "empty", "No tasks assigned to you in this project yet."));
+    mineP.forEach(function (x) { c.appendChild(assignedRow(x, false)); });
+    return c;
+  }
   function renderProjects() {
     var wrap = el("div", "stack");
     var f = card("New project"), row = el("div", "row"), n = inputEl("text", "Project name");
+    n.maxLength = 30;
     var sd = inputEl("date", ""), ed = inputEl("date", "");
     sd.setAttribute("aria-label", "Start date"); ed.setAttribute("aria-label", "End date");
     var sdl = el("label", "dl"), edl = el("label", "dl");
-    sdl.appendChild(document.createTextNode("Start date ")); sdl.appendChild(sd);
-    edl.appendChild(document.createTextNode("End date ")); edl.appendChild(ed);
-    n.maxLength = 30;
+    sdl.append("Start date ", sd); edl.append("End date ", ed);
     row.append(n, sdl, edl, fieldBtn("Create project", function () {
       var v = n.value.trim();
-      if (!v) return;
-      if (st.projects.indexOf(v) < 0) st.projects.push(v);
-      st.projectInfo = st.projectInfo || {};
-      st.projectInfo[v] = { start: sd.value, end: ed.value };
-      save(); view = "p:" + v; render();
+      if (!v || !cloudUser) return;
+      sb.from("projects").insert({ id: uid(), name: v, owner_id: cloudUser.id, start_date: sd.value || null, end_date: ed.value || null }).then(function (r) {
+        if (r.error) { showToast("Could not create project: " + r.error.message); return; }
+        if (st.projects.indexOf(v) < 0) st.projects.push(v);
+        save(); n.value = "";
+        loadShared();
+        showToast("Project created");
+      });
     }, "btn"));
     f.appendChild(row);
     wrap.appendChild(f);
-    var names = projects();
-    if (!names.length) wrap.appendChild(el("div", "empty", "No projects yet. Create one above."));
-    var g = el("div", "gcard-grid");
-    names.forEach(function (p) {
-      var all = st.tasks.filter(function (t) { return t.project === p; });
-      var dn = all.filter(function (t) { return t.status === "done"; }).length;
-      var c = el("div", "gcard"), tx = el("div", "gtext"), act = el("div", "acts");
-      tx.appendChild(el("span", "n", p));
-      tx.appendChild(el("span", "m", (all.length - dn) + " open · " + dn + " done"));
-      var pi = (st.projectInfo || {})[p];
-      tx.appendChild(el("span", "m", "Start " + (pi && pi.start ? shortDay(pi.start) : "not set") + " · End " + (pi && pi.end ? shortDay(pi.end) : "not set")));
-      var ds = inputEl("date", ""), de = inputEl("date", "");
-      ds.value = (pi && pi.start) || ""; de.value = (pi && pi.end) || "";
-      ds.setAttribute("aria-label", "Start date"); de.setAttribute("aria-label", "End date");
-      var dates = el("div", "row");
-      dates.hidden = true;
-      dates.append(ds, de, fieldBtn("Save dates", function () {
-        st.projectInfo = st.projectInfo || {};
-        st.projectInfo[p] = { start: ds.value, end: de.value };
-        save(); render();
-      }, "btn"));
-      tx.appendChild(dates);
-      act.appendChild(fieldBtn("Dates", function () { dates.hidden = !dates.hidden; }, "ghost sm"));
-      tx.appendChild(bar(all.length ? dn / all.length * 100 : 0));
-      act.appendChild(fieldBtn("Open", function () { view = "p:" + p; render(); }, "ghost sm"));
-      var del = fieldBtn("Delete", function () {
-        if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Confirm delete"; return; }
-        st.projects = st.projects.filter(function (x) { return x !== p; });
-        st.tasks = st.tasks.filter(function (t) { return t.project !== p; });
-        save(); view = "projects"; render();
-        showToast("Project and its tasks deleted");
-      }, "ghost sm danger");
-      act.appendChild(del);
-      tx.appendChild(act);
-      c.appendChild(tx);
-      g.appendChild(c);
-    });
-    wrap.appendChild(g);
+
+    var mine = shared.projects.filter(function (p) { return cloudUser && p.owner_id === cloudUser.id; });
+    wrap.appendChild(el("h3", "sub-h", "My projects"));
+    if (!mine.length) wrap.appendChild(el("div", "empty", "No projects yet. Create one above."));
+    mine.forEach(function (p) { wrap.appendChild(ownedCard(p)); });
+
+    var theirs = shared.projects.filter(function (p) { return !cloudUser || p.owner_id !== cloudUser.id; });
+    wrap.appendChild(el("h3", "sub-h", "Shared with me"));
+    if (!theirs.length) wrap.appendChild(el("div", "empty", "Nothing has been shared with you yet."));
+    theirs.forEach(function (p) { wrap.appendChild(sharedCard(p)); });
     return wrap;
   }
-
   var remote = null, pushT = null;
   function pushRemote() {
     if (!cloudUser) return;
@@ -1661,6 +1789,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     wrap.appendChild(greeting());
     wrap.appendChild(grid("g4", [linkTile("open", "Open tasks", open.length), linkTile("duetoday", "Due today", dueToday), linkTile("overdue", "Overdue", overdue, overdue > 0), linkTile("done", "Done today", doneToday)]));
     wrap.appendChild(taskProgressCard());
+    wrap.appendChild(assignedCard());
     wrap.appendChild(modulesOverview());
     
     var main = grid("g2", []);
@@ -2181,6 +2310,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     render();
     startSync();
     listenLive();
+    loadShared();
     if (recovering) { view = "account"; render(); showToast("Set your new password below"); }
     else showToast("Welcome, " + name + "!");
   }
@@ -2314,7 +2444,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   try { var th = localStorage.getItem("momentum-theme"); if (th) document.documentElement.setAttribute("data-theme", th); } catch (e) {}
   window.addEventListener("pagehide", cloudSave);
   window.addEventListener("online", function () { if (cloudUser) startSync(); });
-  setInterval(function () { if (cloudUser && document.visibilityState === "visible") startSync(); }, 10000);
+  setInterval(function () { if (cloudUser && document.visibilityState === "visible") { startSync(); loadShared(); } }, 10000);
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") cloudSave();
     else if (cloudUser) startSync();
