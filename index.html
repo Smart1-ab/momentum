@@ -735,7 +735,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     habit: ["M12 2c2 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3 0-5 0-7z"],
     grid: ["M3 3h7v7H3z", "M14 3h7v7h-7z", "M3 14h7v7H3z", "M14 14h7v7h-7z"],
     panel: ["M3 4h18v16H3z", "M9 4v16"], user: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"],
-    dots: ["M5 12h.01", "M12 12h.01", "M19 12h.01"], book: ["M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z", "M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"], folder: ["M3 6h7l2 2h9v11H3z"], chevL: ["M15 18l-6-6 6-6"], chevR: ["M9 18l6-6-6-6"]
+    dots: ["M5 12h.01", "M12 12h.01", "M19 12h.01"], book: ["M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z", "M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"], folder: ["M3 6h7l2 2h9v11H3z"], play: ["M7 4v16l13-8z"], pause: ["M8 5h3v14H8z", "M13 5h3v14h-3z"], chevL: ["M15 18l-6-6 6-6"], chevR: ["M9 18l6-6-6-6"]
   };
 
   var st = load();
@@ -1095,6 +1095,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       }, t.status === "backlog" ? "Move to today" : "Move to backlog"));
     }
     
+    if (t.status !== "done") acts.appendChild(iconBtn(t.status === "doing" ? "pause" : "play", function () { t.status = t.status === "doing" ? "todo" : "doing"; save(); render(); }, t.status === "doing" ? "Pause" : "Start"));
     acts.appendChild(iconBtn("star", function () { t.starred = !t.starred; save(); render(); }, "Star", t.starred ? "on" : ""));
     acts.appendChild(iconBtn("copy", function () { duplicate(t); }, "Duplicate"));
     acts.appendChild(iconBtn("pencil", function () { openEdit(t.id); }, "Edit"));
@@ -1113,9 +1114,22 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     }
     items.forEach(function (t) { box.appendChild(taskRow(t)); });
   }
+  function projectPicker(name) {
+    var c = card("Add tasks from Todo");
+    var cand = st.tasks.filter(function (t) { return !t.project && t.status !== "done" && t.status !== "backlog"; }).sort(cmp);
+    if (!cand.length) { c.appendChild(el("div", "empty", "No unassigned tasks in Todo. Add tasks on the Todo page first.")); return c; }
+    cand.forEach(function (t) {
+      var r = el("div", "mini"), top = el("div", "mini-top");
+      top.append(el("span", "mini-t", t.title), fieldBtn("Add to " + name, function () { t.project = name; save(); render(); }, "ghost sm"));
+      r.appendChild(top);
+      c.appendChild(r);
+    });
+    return c;
+  }
   function renderTasks() {
     var wrap = el("div", "stack");
     if (view === "today") wrap.appendChild(quickAdd());
+    if (view.indexOf("p:") === 0) wrap.appendChild(projectPicker(view.slice(2)));
     var bar = el("div", "toolbar");
     var s = inputEl("search", "Search tasks   ( / )");
     s.value = q; s.setAttribute("aria-label", "Search tasks");
@@ -1552,15 +1566,16 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     wrap.appendChild(grid("g4", [statTile(reading.length, "Reading now"), statTile(pagesToday, "Pages today"), statTile(finished, "Finished"), statTile(totalRead, "Total pages read")]));
 
     var form = card("New book");
-    var title = inputEl("text", "Book title"), total = inputEl("number", "Total pages"), perDay = inputEl("number", "Pages per day"), inDays = inputEl("number", "Or finish in (days)");
+    var title = inputEl("text", "Book title"), author = inputEl("text", "Author"), total = inputEl("number", "Total pages"), perDay = inputEl("number", "Pages per day"), inDays = inputEl("number", "Or finish in (days)"), startD = inputEl("date", "");
+    startD.setAttribute("aria-label", "Start date");
     total.min = perDay.min = inDays.min = "1";
     var row = el("div", "row");
-    row.append(title, total, perDay, inDays, fieldBtn("Add book", function () {
+    row.append(title, author, total, perDay, inDays, startD, fieldBtn("Add book", function () {
       var name = title.value.trim(), tp = +total.value;
       if (!name || !(tp > 0)) return;
       var pp = +perDay.value || (+inDays.value > 0 ? Math.ceil(tp / +inDays.value) : 0);
       if (!(pp > 0)) return;
-      st.books.unshift({ id: uid(), title: name, total: tp, read: 0, perDay: pp, logs: {} });
+      st.books.unshift({ id: uid(), title: name, author: author.value.trim(), total: tp, read: 0, perDay: pp, logs: {}, start: startD.value || today() });
       save(); render();
     }, "btn"));
     form.appendChild(row);
@@ -1572,9 +1587,12 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       var c = el("div", "gcard"), tx = el("div", "gtext"), act = el("div", "acts");
       var isDone = b.read >= b.total, dl = bookDays(b);
       tx.appendChild(el("span", "n", b.title));
+      if (b.author) tx.appendChild(el("span", "m", "by " + b.author));
       tx.appendChild(el("span", "m", b.read + " of " + b.total + " pages"));
       tx.appendChild(bar(b.read / b.total * 100));
-      tx.appendChild(el("span", "m", isDone ? "Finished" : dl + " days left at " + b.perDay + " pages a day · finish by " + shortDay(addDays(t0, dl))));
+      var sd = b.start || t0, totalDays = Math.ceil(b.total / (b.perDay || 1));
+      tx.appendChild(el("span", "m", "Start " + shortDay(sd) + " · finish " + shortDay(addDays(sd, totalDays - 1)) + " (" + totalDays + " days)"));
+      tx.appendChild(el("span", "m", isDone ? "Finished" : dl + " days left at " + b.perDay + " pages a day"));
       var log = inputEl("number", "Pages read today");
       log.min = "1";
       log.setAttribute("aria-label", "Pages read today");
@@ -1699,10 +1717,11 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var per = el("select");
     [["day", "Daily"], ["week", "Weekly"], ["month", "Monthly"], ["year", "Yearly"]].forEach(function (p) { var o = el("option", null, p[1]); o.value = p[0]; per.appendChild(o); });
     var r = el("div", "row");
-    r.append(n, tg, un, per, dl, fieldBtn("Add goal", function () {
+    var desc = inputEl("text", "What do you want to achieve?");
+    r.append(n, desc, tg, un, per, dl, fieldBtn("Add goal", function () {
       var name = n.value.trim();
       if (!name) return;
-      st.goals.unshift({ id: uid(), name: name, target: Math.max(1, +tg.value || 1), current: 0, unit: un.value.trim(), deadline: dl.value, period: per.value, key: periodKey(per.value) });
+      st.goals.unshift({ id: uid(), name: name, desc: desc.value.trim(), target: Math.max(1, +tg.value || 1), current: 0, unit: un.value.trim(), deadline: dl.value, period: per.value, key: periodKey(per.value) });
       save(); render();
     }, "btn"));
     form.appendChild(r);
@@ -1714,6 +1733,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       var c = el("div", "gcard"), tx = el("div", "gtext"), act = el("div", "acts");
       c.appendChild(ring(g.current / g.target * 100));
       tx.appendChild(el("span", "n", g.name));
+      if (g.desc) tx.appendChild(el("span", "m", g.desc));
       tx.appendChild(el("span", "m", ({ day: "Daily", week: "Weekly", month: "Monthly", year: "Yearly" })[g.period || "month"] + " · " + g.current + " of " + g.target + (g.unit ? " " + g.unit : "") + (g.deadline ? " · by " + shortDay(g.deadline) : "")));
       act.appendChild(iconBtn("minus", function () { g.current = Math.max(0, g.current - 1); save(); render(); }, "Decrease"));
       act.appendChild(iconBtn("plus", function () { g.current += 1; save(); render(); }, "Increase"));
