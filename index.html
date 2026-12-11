@@ -1306,6 +1306,27 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     if (p === "year") return today().slice(0, 4);
     return today().slice(0, 7);
   }
+  var restoring = false;
+  function restoreOldProjects(cloudProjects) {
+    if (restoring || !cloudUser) return;
+    var have = cloudProjects.filter(function (p) { return p.owner_id === cloudUser.id; }).map(function (p) { return p.name; });
+    var names = [];
+    st.projects.concat(st.tasks.map(function (t) { return t.project; })).forEach(function (n) {
+      if (n && names.indexOf(n) < 0 && have.indexOf(n) < 0) names.push(n);
+    });
+    if (!names.length) return;
+    restoring = true;
+    var rows = names.map(function (n) {
+      var info = (st.projectInfo || {})[n] || {};
+      return { id: uid(), name: n, owner_id: cloudUser.id, start_date: info.start || null, end_date: info.end || null };
+    });
+    sb.from("projects").insert(rows).then(function (r) {
+      restoring = false;
+      if (r.error) { setSync("Could not restore projects: " + r.error.message, true); return; }
+      showToast("Your projects were restored");
+      loadShared();
+    });
+  }
   var shared = { projects: [], members: [], tasks: [], sig: "" };
   function me() { return cloudUser ? (cloudUser.email || "").toLowerCase() : ""; }
   function loadShared() {
@@ -1313,6 +1334,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     Promise.all([sb.from("projects").select("*"), sb.from("project_members").select("*"), sb.from("project_tasks").select("*")]).then(function (r) {
       var err = r[0].error || r[1].error || r[2].error;
       if (err) { setSync("Shared projects: " + err.message, true); return; }
+      restoreOldProjects(r[0].data || []);
       var data = { projects: r[0].data || [], members: r[1].data || [], tasks: r[2].data || [] };
       var sig = JSON.stringify(data);
       if (sig === shared.sig) return;
