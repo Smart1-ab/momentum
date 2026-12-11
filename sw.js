@@ -1,4 +1,4 @@
-const CACHE = "momentum-v23";
+const CACHE = "momentum-v24";
 const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png", "./hero.svg", LIB];
 

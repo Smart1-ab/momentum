@@ -537,11 +537,25 @@ html[data-theme="dark"] .login-card { box-shadow: none; }
   .hero-img { min-height: 240px; }
   .hero-caption { left: 16px; right: 16px; bottom: 16px; }
 }
+.spin { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--gold); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.pstack { display: flex; height: 14px; border-radius: 99px; overflow: hidden; background: var(--line); }
+.pseg { height: 100%; transition: width .4s; }
+.seg-done { background: var(--gold); }
+.seg-doing { background: #5b8fd6; }
+.seg-todo { background: #b9a77f; }
+.plegend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.pitem-l { display: inline-flex; align-items: center; gap: 6px; }
+.pdot-l { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.pdot-l.seg-done { background: var(--gold); }
+.pdot-l.seg-doing { background: #5b8fd6; }
+.pdot-l.seg-todo { background: #b9a77f; }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
 </style>
 </head>
 <body>
 
-<div id="boot" class="boot">Loading...</div>
+<div id="boot" class="boot"><span class="spin" aria-label="Loading"></span></div>
 <div class="login" id="login" hidden>
   <section class="hero">
     <img class="hero-img" src="hero.svg" alt="">
@@ -1614,6 +1628,30 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     return wrap;
   }
 
+  function taskProgressCard() {
+    var all = st.tasks.filter(function (t) { return t.status !== "backlog"; });
+    var done = all.filter(function (t) { return t.status === "done"; }).length;
+    var doing = all.filter(function (t) { return t.status === "doing"; }).length;
+    var todo = all.length - done - doing;
+    var total = all.length || 1;
+    var c = card("Task progress");
+    var stack = el("div", "pstack");
+    [["seg-done", done], ["seg-doing", doing], ["seg-todo", todo]].forEach(function (s) {
+      var seg = el("div", "pseg " + s[0]);
+      seg.style.width = (s[1] / total * 100) + "%";
+      stack.appendChild(seg);
+    });
+    c.appendChild(stack);
+    var legend = el("div", "plegend");
+    [["seg-done", "Done", done], ["seg-doing", "In progress", doing], ["seg-todo", "Yet to start", todo]].forEach(function (s) {
+      var item = el("span", "pitem-l");
+      item.appendChild(el("i", "pdot-l " + s[0]));
+      item.appendChild(document.createTextNode(s[1] + " " + s[2]));
+      legend.appendChild(item);
+    });
+    c.appendChild(legend);
+    return c;
+  }
   function renderOverview() {
     var t0 = today(), open = st.tasks.filter(function (t) { return t.status !== "done"; });
     var dueToday = open.filter(function (t) { return t.due === t0; }).length;
@@ -1622,6 +1660,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var wrap = el("div", "stack");
     wrap.appendChild(greeting());
     wrap.appendChild(grid("g4", [linkTile("open", "Open tasks", open.length), linkTile("duetoday", "Due today", dueToday), linkTile("overdue", "Overdue", overdue, overdue > 0), linkTile("done", "Done today", doneToday)]));
+    wrap.appendChild(taskProgressCard());
     wrap.appendChild(modulesOverview());
     
     var main = grid("g2", []);
